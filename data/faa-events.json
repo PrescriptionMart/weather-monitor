@@ -1,1 +1,1 @@
-[{"airportId":"ATL","departureDelay":null,"groundDelay":null,"groundStop":{"endTime":"2026-12-04T14:30:00Z","impactingCondition":"low visibility","startTime":"2026-12-04T13:09:00Z"}},{"airportId":"ORD","departureDelay":{"averageDelay":"15","reason":"WX:Low Ceilings","trend":"increasing"},"groundDelay":null,"groundStop":null}]
+[{"airportId":"TEB","departureDelay":{"averageDelay":"15","reason":"VOL:Volume","trend":"increasing"},"groundDelay":null,"groundStop":null}]
