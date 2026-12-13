@@ -1,1 +1,1 @@
-[{"airportId":"CDW","departureDelay":null,"groundDelay":null,"groundStop":{"endTime":"2026-12-13T00:00:00Z","impactingCondition":"VIP","startTime":"2026-12-12T22:41:00Z"}},{"airportId":"EWR","departureDelay":null,"groundDelay":{"avgDelay":125.0,"endTime":"2026-12-13T04:59:00Z","impactingCondition":"security","maxDelay":541,"startTime":"2026-12-12T23:18:00Z"},"groundStop":null},{"airportId":"MIA","departureDelay":{"averageDelay":"30","reason":"VIPM:VIP Movement","trend":"increasing"},"groundDelay":null,"groundStop":null}]
+[]
