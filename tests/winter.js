@@ -433,6 +433,19 @@ const callFor = (states, pts, vals) => W.stateCalls(states, pts, lowsOf(vals), K
   ok('single ZIPs: one line per state naming their 3-digit groups, folded on screen when long, all on paper',
      html.includes('function zipStateLine(c)') && /const FOLD_OVER = \d+;/.test(html) && /@media print[\s\S]*\.zs-body \{ display: block !important;/.test(html));
   ok('  a print button for the fridge copy', html.includes('id="print-btn" onclick="window.print()"'));
+  // The owner asked for the state names to stand out from the red ZIPs, and the
+  // printed list is what the packer reads off the fridge.
+  const printCss = (html.match(/@media print \{[\s\S]*?\n {4}\}\n/) || [''])[0];
+  ok('  on screen each state name stands out: page text colour, bigger than the list, a line between states',
+     /\.zs-name \{[^}]*font-size: 17px; color: var\(--text\);/.test(html) && /\.zip-state \+ \.zip-state \{ border-top: 1px solid/.test(html));
+  ok('  on paper: black ZIPs a size up, black state headings with a rule, the "starting with" summary left off',
+     /\.zips-row > div:last-child \{ columns: 3;[^}]*font-size: 13px;/.test(printCss) && /\.zips-row \.zips \{ color: #000;/.test(printCss)
+     && /\.zs-name \{ font-size: 15\.5px; color: #000; \}/.test(printCss) && /\.zs-head \{[^}]*border-bottom: 1\.5px solid #000;/.test(printCss)
+     && /\.zs-from \{ display: none; \}|, \.zs-from \{ display: none; \}/.test(printCss) && html.includes('<span class="zs-from">, starting with '));
+  ok('  a shorter state is never split between printed columns',
+     /const KEEP_TOGETHER = \d+;/.test(html) && html.includes("c.zips.length <= KEEP_TOGETHER ? ' keep' : ''") && /\.zip-state\.keep \{ break-inside: avoid; \}/.test(printCss));
+  ok('  with a single-ZIP list the printed map is the smaller one',
+     html.includes("(!!rows.querySelector('.zips-row') || rows.textContent.length > 1200)"));
   ok('the built forecast is never committed', fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8').includes('data/winter-forecast.json'));
   ok('the page decides with every ZIP\'s own reading while the file is fresh, and keeps them through a live Refresh',
      html.includes('C.stateCalls(STATES, POINTS, lows, dayKeys.indexOf(day), zipLowsFor(day))')
