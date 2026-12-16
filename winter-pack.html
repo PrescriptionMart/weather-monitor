@@ -265,6 +265,9 @@
       .rows { gap: 4px; margin-top: 8px; }
       .row { grid-template-columns: 160px 1fr; padding: 5px 10px; border-radius: 8px; font-size: 12px; line-height: 1.4; }
       .row-label { font-size: 11px; }
+      /* every winter-pack list reads the same way on paper (packers look a ZIP up across all of
+         them): black, at the single-ZIP list's size; the small red labels and pink say winter pack */
+      .row.pack > div:last-child { color: #000; font-size: 13px; }
       .define { font-size: 11px; margin-top: 6px; }
       .rule-line { display: block; margin-top: 2px; }
       /* the single-ZIP list is what gets read off the fridge: black ZIPs a size up, 4 to a
