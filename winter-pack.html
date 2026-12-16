@@ -141,7 +141,7 @@
     .row .nw { white-space: nowrap; }
     @media screen and (max-width: 385px) { .row .item.two { white-space: normal; } }   /* only where one doesn't fit the column */
     .row .zips { font-weight: 700; font-variant-numeric: tabular-nums; }
-    /* single ZIPs: one line per state (folded when long), then one line per first-3-digits group */
+    /* the winter-pack list: a line per state (folded when long), then one line per first-3-digits group */
     .zips-row .row-hint { display: block; font-weight: 400; font-size: 12px; opacity: .85; margin-top: 2px; }
     .zip-state + .zip-state { border-top: 1px solid var(--high-bd); }   /* a thin line between states */
     .zs-head { all: unset; box-sizing: border-box; display: block; width: 100%; cursor: pointer; border-radius: 8px; padding: 6px 0; }
@@ -153,6 +153,10 @@
     .zip-state.open .zs-body { display: block; }
     .zg { display: grid; grid-template-columns: 2.6em 1fr; gap: 0 8px; }
     .zg-key { font-weight: 700; font-variant-numeric: tabular-nums; opacity: .7; }
+    .zg.all { background: rgba(127, 127, 127, .14); border-radius: 4px; }   /* a whole group (or state): ALL ZIPs / EVERY ZIP */
+    .zg.all .zips { font-weight: 800; letter-spacing: .02em; }
+    .zg-key:empty { display: none; }   /* a whole state's EVERY ZIP line starts at the left */
+    .zg-key:empty + .zips { grid-column: 1 / -1; padding-left: 4px; }
     .row .note { grid-column: 2; font-size: 13px; opacity: .9; }
     .define { font-size: 14px; margin-top: 12px; color: var(--text-muted); }
     .rule-line { display: none; }   /* the screen has "How this is decided"; paper gets this line */
@@ -235,7 +239,7 @@
 
     /* ---- printing: the team prints the answer and the labelled map ------
        One letter-size page where it fits: the ship night, the answer, the
-       lists and the map (a long single-ZIP list runs on, and the map follows
+       lists and the map (a long winter-pack list runs on, and the map follows
        on the next page), always in the light palette (even from a dark-mode
        screen) and with background colours kept, so the map prints as it
        looks. Buttons, tabs, the ZIP box and the explanations are left off. */
@@ -267,11 +271,11 @@
       .row-label { font-size: 11px; }
       .define { font-size: 11px; margin-top: 6px; }
       .rule-line { display: block; margin-top: 2px; }
-      /* the single-ZIP list is what gets read off the fridge: black ZIPs a size up, 4 to a
+      /* the winter-pack list is what gets read off the fridge: black ZIPs a size up, 4 to a
          line, each state under a black heading with a rule, every group printed so the
          "starting with" summary is left off, and a state of up to KEEP_TOGETHER ZIPs kept
          in one column */
-      .zips-row .row-hint, .zs-head::before, .zs-from { display: none; }
+      .zips-row .row-hint, .zs-head::before, .zs-sum { display: none; }
       .zips-row { grid-template-columns: 1fr; }
       .row.zips-row { padding-left: 6px; padding-right: 6px; }
       .zips-row > div:last-child { columns: 3; column-gap: 12px; font-size: 13px; line-height: 1.38; }
@@ -280,7 +284,7 @@
       .zip-state.keep { break-inside: avoid; }
       .zs-head { padding: 0 0 1px; margin-bottom: 2px; border-bottom: 1.5px solid #000; border-radius: 0; break-after: avoid; }
       .zs-name { font-size: 15.5px; color: #000; }
-      .zs-count { font-size: 11px; font-weight: 400; color: #333; }
+      .zs-whole { font-size: 11px; font-weight: 400; color: #333; }
       .zs-body { display: block !important; margin: 0; padding-left: 0; border-left: 0; }
       .zg { grid-template-columns: 2.2em 1fr; gap: 0 4px; break-inside: avoid; }
       .zg-key { color: #555; opacity: 1; font-weight: 600; }
@@ -831,21 +835,22 @@ function byGroup(zips) {
 }
 const FOLD_OVER = 6;            // a state with more single ZIPs than this starts folded on screen
 const foldChoice = {};          // state → open (true) / closed (false), as the packer left it
-const KEEP_TOGETHER = 40;       // on paper, a state with up to this many single ZIPs isn't split between columns
+const KEEP_TOGETHER = 40;       // on paper, a state with up to this many lines' worth isn't split between columns
 // Paper: the lists on two pages at most and the map after them (the owner's ask; the
-// packer reads the printout off the fridge). The single-ZIP list prints at 13px, 4
+// packer reads the printout off the fridge). The winter-pack list prints at 13px, 4
 // ZIPs a line, when it fits; a longer list a size or two smaller. The map shares a
 // page with the lists when it fits beside them, and otherwise prints on a page of its
 // own after them, full width (page 3 on a heavy day). A browser can't say how tall a page will print before it
 // prints, so this estimates it from the rows: the other rows' text, and each
-// state's heading and ZIP lines at each size. Fitted to 72 lists (Dec 16's two
-// heavy days, mixed and enlarged) printed to Letter PDFs: within ~50px of the
-// printed height. Two pages held up to ~1,870px without the map, and the map fit
-// beside lists ending by ~1,460px; both limits sit ~55px lower here, so a list the
-// estimate lets through never ran onto a third page.
+// state's heading and lines at each size. Fitted to 72 one-list printouts (Dec 16's
+// two heavy days, mixed and enlarged) on Letter paper: within ~55px of the printed
+// height. Two pages held up to ~1,850px of lists, and the map fit beside lists
+// ending by ~1,400px. The two-page limit sits ~55px under that, so a list the
+// estimate lets through never ran onto a third page; the map's sits at it, since a
+// misjudged map only moves to page 3.
 const PAPER_SIZES = [[13, 4], [12, 4], [10.5, 5]];   // list type size (px), ZIPs on a printed line
-const PAPER = { base: 387, perChar: 0.154, row: -12, perState: 14.1, perLine: 5.68, mapFits: 1405, twoPages: 1815 };
-function paperPlan(other, states) {   // other rows' text length; each single-ZIP state's ZIP counts by 3-digit group
+const PAPER = { base: 384, perChar: 0.159, row: -70, perState: 12.1, perLine: 5.86, mapFits: 1400, twoPages: 1795 };
+function paperPlan(other, states) {   // other rows' text length; each listed state's ZIP counts by line (a whole group or state is 1)
   const base = PAPER.base + PAPER.perChar * other;
   const tall = (size, per) => base + (states.length ? size / 13 * (PAPER.row + states.reduce((h, groups) =>
     h + PAPER.perState + PAPER.perLine * groups.reduce((n, z) => n + Math.ceil(z / per), 0), 0)) : 0);
@@ -853,13 +858,25 @@ function paperPlan(other, states) {   // other rows' text length; each single-ZI
   const fit = PAPER_SIZES.find(([size, per]) => tall(size, per) <= PAPER.twoPages) || PAPER_SIZES[PAPER_SIZES.length - 1];
   return { size: fit[0], map: false };
 }
+// One list, a block per state (the owner's ask: everything for a state under its name,
+// so a packer finds the state, then the ZIP's first 3 digits, in one place). A block's
+// lines go by the first 3 digits: "ALL ZIPs" where the whole group gets a winter pack,
+// otherwise that group's ZIPs; a whole state is one "EVERY ZIP" line. On screen a long
+// state starts folded, its line saying which groups are in it; paper prints every line.
+function stateLines(c) {   // [first 3 digits, what, whole group?], in order
+  if (c.call === 'whole') return [['', 'EVERY ZIP', true]];
+  return [...c.coldZips.map(g => [g, 'ALL ZIPs', true]), ...byGroup(c.zips).map(([g, zs]) => [g, zs.join(', '), false])]
+    .sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+}
 function zipStateLine(c) {
-  const groups = byGroup(c.zips);
-  const open = c.state in foldChoice ? foldChoice[c.state] : c.zips.length <= FOLD_OVER;
-  const head = `<span class="zs-name">${esc(STATE_NAME[c.state])}</span> <span class="zs-count">· ${c.zips.length} ZIP${c.zips.length === 1 ? '' : 's'}</span>`
-    + `<span class="zs-from">, starting with <span class="zips">${C.zipRanges(groups.map(g => g[0]))}</span></span>`;   // paper lists every group, so it leaves this off
-  const body = groups.map(([g, zs]) => `<div class="zg"><span class="zg-key">${g}</span><span class="zips">${zs.join(', ')}</span></div>`).join('');
-  const keep = c.zips.length <= KEEP_TOGETHER ? ' keep' : '';   // paper keeps a shorter state in one column
+  const n = c.zips.length, alls = c.call === 'whole' ? [] : c.coldZips;
+  const open = c.state in foldChoice ? foldChoice[c.state] : n <= FOLD_OVER;
+  const all = alls.length ? `all ZIPs starting with <span class="zips">${C.zipRanges(alls)}</span>` : '';
+  const some = n ? `${all ? `and ${n} more` : `${n} ZIP${n === 1 ? '' : 's'},`} starting with <span class="zips">${C.zipRanges(byGroup(c.zips).map(g => g[0]))}</span>` : '';
+  const head = `<span class="zs-name">${esc(STATE_NAME[c.state])}</span> ` + (c.call === 'whole' ? '<span class="zs-whole">· whole state</span>'
+    : `<span class="zs-sum">· ${[all, some].filter(Boolean).join(', ')}</span>`);   // paper prints every line, so it leaves the summary off
+  const body = stateLines(c).map(([g, what, whole]) => `<div class="zg${whole ? ' all' : ''}"><span class="zg-key">${g}</span><span class="zips">${what}</span></div>`).join('');
+  const keep = n + alls.length <= KEEP_TOGETHER ? ' keep' : '';   // paper keeps a shorter state in one column
   return `<div class="zip-state${open ? ' open' : ''}${keep}" data-state="${c.state}"><button type="button" class="zs-head" aria-expanded="${open}" onclick="toggleZipState('${c.state}')">${head}</button><div class="zs-body">${body}</div></div>`;
 }
 function toggleZipState(code) {
@@ -929,13 +946,10 @@ function render() {
   let r = '';
   if (!dataError && s.status !== 'down') {
     const so = s.status === 'loading' ? 'So far: w' : 'W';
-    if (s.whole.length) r += `<div class="row pack"><div class="row-label">${so}inter pack, whole state</div><div>${joinItems(s.whole.sort(byName).map(c => stateLine(c)))}</div></div>`;
-    const areaStates = s.part.filter(c => c.coldZips.length).sort(byName), zipStates = s.part.filter(c => c.zips.length).sort(byName);
-    if (areaStates.length) r += `<div class="row pack"><div class="row-label">${so}inter pack, all ZIPs starting with</div><div>${joinItems(areaStates.map(c => stateLine(c, c.coldZips)))}</div></div>`;
-    // Single ZIPs: one line per state saying which 3-digit groups they're in, so a
-    // packer only opens a state when the label starts with one of those; inside,
-    // one line per group. Long states start folded on screen; paper shows them all.
-    if (zipStates.length) r += `<div class="row pack zips-row"><div class="row-label">${so}inter pack, only these ZIPs<span class="row-hint">Tap a state to see its ZIPs, or check a label below.</span></div><div>${zipStates.map(zipStateLine).join('')}</div></div>`;
+    // One list, a block per state, whole states included (see zipStateLine): a packer
+    // finds the state, then the ZIP's first 3 digits, and nothing else to check.
+    const packStates = [...s.whole, ...s.part].sort(byName);
+    if (packStates.length) r += `<div class="row pack zips-row"><div class="row-label">${so}inter pack: find the state, then the ZIP’s first 3 digits<span class="row-hint">Tap a state to see its ZIPs, or check a label below.</span></div><div>${packStates.map(zipStateLine).join('')}</div></div>`;
     if (s.status !== 'loading' && s.unchecked.length) {
       const whole = (c, what) => `<span class="item two"><span class="nw">${esc(STATE_NAME[c.state])}</span> <span class="zips nw">(${what})</span></span>`;
       const items = s.unchecked.sort(byName).map(c => c.allUnchecked ? whole(c, 'all ZIPs') : c.restUnchecked ? whole(c, 'rest of the state') : stateLine(c, c.uncheckedZips));
@@ -960,7 +974,7 @@ function render() {
   // real forecasts with failed checks: up to ~1,250 characters of #rows text
   // (template whitespace and button text included) fit beside the full-size
   // map, ~1,300 don't. A markup change to the rows moves these numbers. The
-  // single-ZIP list prints a size up (it's read off the fridge): the full-size
+  // winter-pack list prints a size up (it's read off the fridge): the full-size
   // map only fits beside a ZIP or two, the smaller one beside a few short
   // states, and past that the map goes to page 2 whatever its size.
   const zr = rows.querySelector('.zips-row'), listed = !dataError && s.status !== 'loading' && s.status !== 'down';
@@ -1009,10 +1023,9 @@ function noteText() {
   if (tripNote(n)) lines.push(tripNote(n) + '.');
   if (s.status === 'down') { lines.push('NO FORECAST — the weather service is not answering. Ask a pharmacist before packing cold boxes.'); return lines.join('\n'); }
   const nm = (c) => STATE_NAME[c.state];
-  if (s.whole.length) lines.push(`Winter pack, whole state: ${s.whole.sort(byName).map(nm).join(', ')}`);
-  const areaStates = s.part.filter(c => c.coldZips.length).sort(byName), zipStates = s.part.filter(c => c.zips.length).sort(byName);
-  if (areaStates.length) lines.push(`Winter pack, all ZIPs starting with: ${areaStates.map(c => `${nm(c)} ${C.zipRanges(c.coldZips)}`).join('; ')}`);
-  if (zipStates.length) lines.push(`Winter pack, only these ZIPs:\n${zipStates.map(c => `  ${nm(c)}: ${byGroup(c.zips).map(g => g[1].join(', ')).join(' · ')}`).join('\n')}`);
+  const packStates = [...s.whole, ...s.part].sort(byName);
+  if (packStates.length) lines.push(`Winter pack (find the state, then the ZIP's first 3 digits):\n${packStates.map(c => `  ${nm(c)}: `
+    + stateLines(c).map(([g, what, whole]) => !whole ? what : g ? `all ZIPs starting with ${g}` : 'every ZIP').join(' · ')).join('\n')}`);
   if (s.unchecked.length) lines.push(`NOT CHECKED — ask a pharmacist: ${s.unchecked.sort(byName).map(c => c.allUnchecked ? `${nm(c)} (all ZIPs)` : c.restUnchecked ? `${nm(c)} (rest of the state)` : `${nm(c)} ${C.zipRanges(c.uncheckedZips)}`).join('; ')}`);
   if (s.status === 'complete') lines.push(s.packCount ? 'Everything else: standard.' : 'No winter packs. Standard packing everywhere.');
   else lines.push(s.packCount ? 'Everything else that was checked: standard.' : 'No winter packs found in the areas that were checked.');

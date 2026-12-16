@@ -441,9 +441,25 @@ const callFor = (states, pts, vals) => W.stateCalls(states, pts, lowsOf(vals), K
   ok('  on paper: black ZIPs a size up, black state headings with a rule, the "starting with" summary left off',
      /\.zips-row > div:last-child \{ columns: 3;[^}]*font-size: 13px;/.test(printCss) && /\.zips-row \.zips \{ color: #000;/.test(printCss)
      && /\.zs-name \{ font-size: 15\.5px; color: #000; \}/.test(printCss) && /\.zs-head \{[^}]*border-bottom: 1\.5px solid #000;/.test(printCss)
-     && /\.zs-from \{ display: none; \}|, \.zs-from \{ display: none; \}/.test(printCss) && html.includes('<span class="zs-from">, starting with '));
+     && /, \.zs-sum \{ display: none; \}/.test(printCss) && html.includes('<span class="zs-sum">· '));
   ok('  a shorter state is never split between printed columns',
-     /const KEEP_TOGETHER = \d+;/.test(html) && html.includes("c.zips.length <= KEEP_TOGETHER ? ' keep' : ''") && /\.zip-state\.keep \{ break-inside: avoid; \}/.test(printCss));
+     /const KEEP_TOGETHER = \d+;/.test(html) && html.includes("n + alls.length <= KEEP_TOGETHER ? ' keep' : ''") && /\.zip-state\.keep \{ break-inside: avoid; \}/.test(printCss));
+  // One list (the owner's ask): everything for a state under its name, its lines by the first 3 digits.
+  const linesSrc = ['byGroup', 'stateLines'].map(f => (html.match(new RegExp('function ' + f + '\\([\\s\\S]*?\\n\\}\\n')) || [''])[0]).join('\n');
+  const lbox = {};
+  require('vm').runInNewContext(linesSrc + '\nthis.stateLines = stateLines;', lbox);
+  const SL = lbox.stateLines;
+  const maine = SL ? SL({ call: 'part', coldZips: ['047'], zips: ['04925', '04216', '04406', '04261'] }) : [];
+  ok('one winter-pack list: whole states, whole 3-digit groups and single ZIPs together, a block per state in name order',
+     html.includes('const packStates = [...s.whole, ...s.part].sort(byName);') && html.includes('${packStates.map(zipStateLine).join(\'\')}')
+     && !html.includes('inter pack, whole state</div>') && !html.includes('inter pack, all ZIPs starting with</div>') && !html.includes('inter pack, only these ZIPs'));
+  ok('  a state\'s lines go by the first 3 digits, a whole group as "ALL ZIPs" in its place',
+     JSON.stringify(maine) === JSON.stringify([['042', '04216, 04261', false], ['044', '04406', false], ['047', 'ALL ZIPs', true], ['049', '04925', false]]), JSON.stringify(maine));
+  ok('  a whole state is one "EVERY ZIP" line, and says "whole state" on screen and paper',
+     !!SL && JSON.stringify(SL({ call: 'whole', coldZips: ['550', '551'], zips: [] })) === JSON.stringify([['', 'EVERY ZIP', true]])
+     && html.includes('<span class="zs-whole">· whole state</span>') && /\.zs-whole \{ font-size: 11px;/.test(printCss) && !/\.zs-whole[^{]*\{ display: none/.test(html));
+  ok('  the copy note lists the same blocks in the same order',
+     html.includes("stateLines(c).map(([g, what, whole]) => !whole ? what : g ? `all ZIPs starting with ${g}` : 'every ZIP')") && html.includes('${packStates.map(c => `  ${nm(c)}: `'));
   ok('  with a single-ZIP list the printed map is the smaller one when it shares a page, full width on its own page',
      html.includes("document.body.classList.toggle('long-lists', listed && paper.map && (!!zr || rows.textContent.length > 1200));")
      && html.includes("document.body.classList.toggle('map-own-page', listed && !paper.map);") && /\.map-own-page \.map-wrap svg \{ max-height: 6in; \}/.test(html));
