@@ -444,8 +444,9 @@ const callFor = (states, pts, vals) => W.stateCalls(states, pts, lowsOf(vals), K
      && /\.zs-from \{ display: none; \}|, \.zs-from \{ display: none; \}/.test(printCss) && html.includes('<span class="zs-from">, starting with '));
   ok('  a shorter state is never split between printed columns',
      /const KEEP_TOGETHER = \d+;/.test(html) && html.includes("c.zips.length <= KEEP_TOGETHER ? ' keep' : ''") && /\.zip-state\.keep \{ break-inside: avoid; \}/.test(printCss));
-  ok('  with a single-ZIP list the printed map is the smaller one',
-     html.includes("(!!rows.querySelector('.zips-row') || rows.textContent.length > 1200)"));
+  ok('  with a single-ZIP list the printed map is the smaller one when it shares a page, full width on its own page',
+     html.includes("document.body.classList.toggle('long-lists', listed && paper.map && (!!zr || rows.textContent.length > 1200));")
+     && html.includes("document.body.classList.toggle('map-own-page', listed && !paper.map);") && /\.map-own-page \.map-wrap svg \{ max-height: 6in; \}/.test(html));
   // Two printed pages at most (the owner's ask): the page's own paperPlan(), run here.
   const planSrc = (html.match(/const PAPER_SIZES = [\s\S]*?\nfunction paperPlan\([\s\S]*?\n\}\n/) || [''])[0];
   const pbox = {};
@@ -455,14 +456,14 @@ const callFor = (states, pts, vals) => W.stateCalls(states, pts, lowsOf(vals), K
   const listOf = (states, zips, groups) => Array.from({ length: states }, () => stateOf(zips, groups));
   const sizes = [...html.matchAll(/body\[data-paper="([\d.]+)"\]/g)].map(m => +m[1]);
   ok('  paper plan: in the page, set on every render, with CSS for each smaller size it can pick',
-     !!PP && html.includes('document.body.dataset.paper = paper.size;') && html.includes("document.body.classList.toggle('paper-no-map', !paper.map);")
-     && html.includes('.paper-no-map section[aria-label="Map"] { display: none; }')
+     !!PP && html.includes('document.body.dataset.paper = paper.size;')
+     && !/section\[aria-label="Map"\] \{[^}]*display: none/.test(html)   // the map is always printed (page 3 after a two-page list)
      && [12, 10.5].every(s => sizes.includes(s)) && /const PAPER_SIZES = \[\[13, 4\], \[12, 4\], \[10\.5, 5\]\];/.test(planSrc));
   if (PP) {
     const p0 = PP(671, []), pSmall = PP(671, listOf(3, 8, 2)), pToday = PP(671, listOf(22, 25, 4)), pHeavy = PP(671, listOf(24, 26, 4)), pHuge = PP(925, listOf(30, 30, 4));
     ok('  no single ZIPs, or a few: the list at 13px and the map', p0.size === 13 && p0.map && pSmall.size === 13 && pSmall.map, JSON.stringify([p0, pSmall]));
-    ok('  a day like Dec 16 (22 states, ~550 single ZIPs): 13px and no map', pToday.size === 13 && !pToday.map, JSON.stringify(pToday));
-    ok('  heavier days a size smaller, the heaviest 10.5px (the old print size), never a map',
+    ok('  a day like Dec 16 (22 states, ~550 single ZIPs): 13px, the map on a page of its own', pToday.size === 13 && !pToday.map, JSON.stringify(pToday));
+    ok('  heavier days a size smaller, the heaviest 10.5px (the old print size), the map on its own page',
        pHeavy.size === 12 && !pHeavy.map && pHuge.size === 10.5 && !pHuge.map, JSON.stringify([pHeavy, pHuge]));
     let prev = { size: 13, map: true }, mono = true;
     for (let n = 0; n <= 40; n++) {
@@ -470,7 +471,7 @@ const callFor = (states, pts, vals) => W.stateCalls(states, pts, lowsOf(vals), K
       if (p.size > prev.size || (p.map && !prev.map)) mono = false;
       prev = p;
     }
-    ok('  a longer list never prints bigger, and never brings the map back', mono);
+    ok('  a longer list never prints bigger, and never brings the map back beside it', mono);
   }
   ok('the built forecast is never committed', fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8').includes('data/winter-forecast.json'));
   ok('the page decides with every ZIP\'s own reading while the file is fresh, and keeps them through a live Refresh',
