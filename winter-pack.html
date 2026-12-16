@@ -842,14 +842,15 @@ const KEEP_TOGETHER = 40;       // on paper, a state with up to this many lines'
 // page with the lists when it fits beside them, and otherwise prints on a page of its
 // own after them, full width (page 3 on a heavy day). A browser can't say how tall a page will print before it
 // prints, so this estimates it from the rows: the other rows' text, and each
-// state's heading and ZIP lines at each size. Fitted to 72 lists (Dec 16's two
-// heavy days, mixed and enlarged) printed to Letter PDFs: within ~50px of the
-// printed height. Two pages held up to ~1,870px without the map, and the map fit
-// beside lists ending by ~1,460px; both limits sit ~55px lower here, so a list the
-// estimate lets through never ran onto a third page.
+// state's heading and lines at each size. Fitted to 72 one-list printouts (Dec 16's
+// two heavy days, mixed and enlarged) on Letter paper: within ~55px of the printed
+// height. Two pages held up to ~1,850px of lists, and the map fit beside lists
+// ending by ~1,400px. The two-page limit sits ~55px under that, so a list the
+// estimate lets through never ran onto a third page; the map's sits at it, since a
+// misjudged map only moves to page 3.
 const PAPER_SIZES = [[13, 4], [12, 4], [10.5, 5]];   // list type size (px), ZIPs on a printed line
-const PAPER = { base: 387, perChar: 0.154, row: -12, perState: 14.1, perLine: 5.68, mapFits: 1405, twoPages: 1815 };
-function paperPlan(other, states) {   // other rows' text length; each single-ZIP state's ZIP counts by 3-digit group
+const PAPER = { base: 384, perChar: 0.159, row: -70, perState: 12.1, perLine: 5.86, mapFits: 1400, twoPages: 1795 };
+function paperPlan(other, states) {   // other rows' text length; each listed state's ZIP counts by line (a whole group or state is 1)
   const base = PAPER.base + PAPER.perChar * other;
   const tall = (size, per) => base + (states.length ? size / 13 * (PAPER.row + states.reduce((h, groups) =>
     h + PAPER.perState + PAPER.perLine * groups.reduce((n, z) => n + Math.ceil(z / per), 0), 0)) : 0);
