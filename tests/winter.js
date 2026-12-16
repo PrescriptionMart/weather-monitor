@@ -446,6 +446,32 @@ const callFor = (states, pts, vals) => W.stateCalls(states, pts, lowsOf(vals), K
      /const KEEP_TOGETHER = \d+;/.test(html) && html.includes("c.zips.length <= KEEP_TOGETHER ? ' keep' : ''") && /\.zip-state\.keep \{ break-inside: avoid; \}/.test(printCss));
   ok('  with a single-ZIP list the printed map is the smaller one',
      html.includes("(!!rows.querySelector('.zips-row') || rows.textContent.length > 1200)"));
+  // Two printed pages at most (the owner's ask): the page's own paperPlan(), run here.
+  const planSrc = (html.match(/const PAPER_SIZES = [\s\S]*?\nfunction paperPlan\([\s\S]*?\n\}\n/) || [''])[0];
+  const pbox = {};
+  if (planSrc) require('vm').runInNewContext(planSrc + '\nthis.paperPlan = paperPlan;', pbox);
+  const PP = pbox.paperPlan;
+  const stateOf = (zips, groups) => Array.from({ length: groups }, (_, i) => Math.floor(zips / groups) + (i < zips % groups ? 1 : 0));
+  const listOf = (states, zips, groups) => Array.from({ length: states }, () => stateOf(zips, groups));
+  const sizes = [...html.matchAll(/body\[data-paper="([\d.]+)"\]/g)].map(m => +m[1]);
+  ok('  paper plan: in the page, set on every render, with CSS for each smaller size it can pick',
+     !!PP && html.includes('document.body.dataset.paper = paper.size;') && html.includes("document.body.classList.toggle('paper-no-map', !paper.map);")
+     && html.includes('.paper-no-map section[aria-label="Map"] { display: none; }')
+     && [12, 10.5].every(s => sizes.includes(s)) && /const PAPER_SIZES = \[\[13, 4\], \[12, 4\], \[10\.5, 5\]\];/.test(planSrc));
+  if (PP) {
+    const p0 = PP(671, []), pSmall = PP(671, listOf(3, 8, 2)), pToday = PP(671, listOf(22, 25, 4)), pHeavy = PP(671, listOf(24, 26, 4)), pHuge = PP(925, listOf(30, 30, 4));
+    ok('  no single ZIPs, or a few: the list at 13px and the map', p0.size === 13 && p0.map && pSmall.size === 13 && pSmall.map, JSON.stringify([p0, pSmall]));
+    ok('  a day like Dec 16 (22 states, ~550 single ZIPs): 13px and no map', pToday.size === 13 && !pToday.map, JSON.stringify(pToday));
+    ok('  heavier days a size smaller, the heaviest 10.5px (the old print size), never a map',
+       pHeavy.size === 12 && !pHeavy.map && pHuge.size === 10.5 && !pHuge.map, JSON.stringify([pHeavy, pHuge]));
+    let prev = { size: 13, map: true }, mono = true;
+    for (let n = 0; n <= 40; n++) {
+      const p = PP(800, listOf(n, 24, 4));
+      if (p.size > prev.size || (p.map && !prev.map)) mono = false;
+      prev = p;
+    }
+    ok('  a longer list never prints bigger, and never brings the map back', mono);
+  }
   ok('the built forecast is never committed', fs.readFileSync(path.join(__dirname, '..', '.gitignore'), 'utf8').includes('data/winter-forecast.json'));
   ok('the page decides with every ZIP\'s own reading while the file is fresh, and keeps them through a live Refresh',
      html.includes('C.stateCalls(STATES, POINTS, lows, dayKeys.indexOf(day), zipLowsFor(day))')

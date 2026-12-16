@@ -267,12 +267,14 @@
       .row-label { font-size: 11px; }
       .define { font-size: 11px; margin-top: 6px; }
       .rule-line { display: block; margin-top: 2px; }
-      /* the single-ZIP list is what gets read off the fridge: black ZIPs a size up, each
-         state under a black heading with a rule, every group printed so the "starting
-         with" summary is left off, and a state of up to KEEP_TOGETHER ZIPs kept in one column */
+      /* the single-ZIP list is what gets read off the fridge: black ZIPs a size up, 4 to a
+         line, each state under a black heading with a rule, every group printed so the
+         "starting with" summary is left off, and a state of up to KEEP_TOGETHER ZIPs kept
+         in one column */
       .zips-row .row-hint, .zs-head::before, .zs-from { display: none; }
       .zips-row { grid-template-columns: 1fr; }
-      .zips-row > div:last-child { columns: 3; column-gap: 18px; font-size: 13px; line-height: 1.38; }
+      .row.zips-row { padding-left: 6px; padding-right: 6px; }
+      .zips-row > div:last-child { columns: 3; column-gap: 12px; font-size: 13px; line-height: 1.38; }
       .zips-row .zips { color: #000; font-weight: 600; }
       .zip-state + .zip-state { border-top: 0; margin-top: 7px; }
       .zip-state.keep { break-inside: avoid; }
@@ -280,8 +282,14 @@
       .zs-name { font-size: 15.5px; color: #000; }
       .zs-count { font-size: 11px; font-weight: 400; color: #333; }
       .zs-body { display: block !important; margin: 0; padding-left: 0; border-left: 0; }
-      .zg { grid-template-columns: 2.5em 1fr; gap: 0 6px; break-inside: avoid; }
+      .zg { grid-template-columns: 2.2em 1fr; gap: 0 4px; break-inside: avoid; }
       .zg-key { color: #555; opacity: 1; font-weight: 600; }
+      /* two pages at most: paperPlan() in the script picks the list's size and whether the map goes on */
+      body[data-paper="12"] .zips-row > div:last-child { font-size: 12px; }
+      body[data-paper="12"] .zs-name { font-size: 14.5px; }
+      body[data-paper="10.5"] .zips-row > div:last-child { font-size: 10.5px; }
+      body[data-paper="10.5"] .zs-name { font-size: 13.5px; }
+      .paper-no-map section[aria-label="Map"] { display: none; }
       section[aria-label="Map"] { break-inside: avoid; page-break-inside: avoid; }
       .map-head { margin-bottom: 4px; }
       .legend { font-size: 10px; gap: 2px 12px; }
@@ -823,6 +831,26 @@ function byGroup(zips) {
 const FOLD_OVER = 6;            // a state with more single ZIPs than this starts folded on screen
 const foldChoice = {};          // state → open (true) / closed (false), as the packer left it
 const KEEP_TOGETHER = 40;       // on paper, a state with up to this many single ZIPs isn't split between columns
+// Paper: two pages at most (the owner's ask; the packer reads the printout off the
+// fridge). The single-ZIP list prints at 13px, 4 ZIPs a line, when it fits; a longer
+// list a size or two smaller; and the map goes on only when it fits as well (the
+// list matters more). A browser can't say how tall a page will print before it
+// prints, so this estimates it from the rows: the other rows' text, and each
+// state's heading and ZIP lines at each size. Fitted to 72 lists (Dec 16's two
+// heavy days, mixed and enlarged) printed to Letter PDFs: within ~50px of the
+// printed height. Two pages held up to ~1,870px without the map, and the map fit
+// beside lists ending by ~1,460px; both limits sit ~55px lower here, so a list the
+// estimate lets through never ran onto a third page.
+const PAPER_SIZES = [[13, 4], [12, 4], [10.5, 5]];   // list type size (px), ZIPs on a printed line
+const PAPER = { base: 387, perChar: 0.154, row: -12, perState: 14.1, perLine: 5.68, mapFits: 1405, twoPages: 1815 };
+function paperPlan(other, states) {   // other rows' text length; each single-ZIP state's ZIP counts by 3-digit group
+  const base = PAPER.base + PAPER.perChar * other;
+  const tall = (size, per) => base + (states.length ? size / 13 * (PAPER.row + states.reduce((h, groups) =>
+    h + PAPER.perState + PAPER.perLine * groups.reduce((n, z) => n + Math.ceil(z / per), 0), 0)) : 0);
+  if (tall(13, 4) <= PAPER.mapFits) return { size: 13, map: true };
+  const fit = PAPER_SIZES.find(([size, per]) => tall(size, per) <= PAPER.twoPages) || PAPER_SIZES[PAPER_SIZES.length - 1];
+  return { size: fit[0], map: false };
+}
 function zipStateLine(c) {
   const groups = byGroup(c.zips);
   const open = c.state in foldChoice ? foldChoice[c.state] : c.zips.length <= FOLD_OVER;
@@ -934,6 +962,11 @@ function render() {
   // map only fits beside a ZIP or two, the smaller one beside a few short
   // states, and past that the map goes to page 2 whatever its size.
   document.body.classList.toggle('long-lists', !dataError && s.status !== 'loading' && s.status !== 'down' && (!!rows.querySelector('.zips-row') || rows.textContent.length > 1200));
+  const zr = rows.querySelector('.zips-row');
+  const paper = paperPlan(rows.textContent.length - (zr ? zr.textContent.length : 0),
+    zr ? [...zr.querySelectorAll('.zip-state')].map(st => [...st.querySelectorAll('.zg .zips')].map(z => z.textContent.split(',').length)) : []);
+  document.body.dataset.paper = paper.size;
+  document.body.classList.toggle('paper-no-map', !paper.map);
   document.getElementById('copy-btn').hidden = !(s.status === 'complete' || s.status === 'incomplete' || s.status === 'down') || dataError;
   document.getElementById('print-btn').hidden = !(s.status === 'complete' || s.status === 'incomplete') || dataError;
   if (!document.getElementById('copy-fallback').hidden && s.status === 'loading') document.getElementById('copy-fallback').hidden = true;
