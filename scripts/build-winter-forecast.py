@@ -39,8 +39,10 @@ NDFD_URLS = [   # the same file, from the NWS and from its AWS mirror
     'https://tgftp.nws.noaa.gov/SL.us008001/ST.opnl/DF.gr2/DC.ndfd/AR.conus/VP.001-003/ds.temp.bin',
     'https://noaa-ndfd-pds.s3.amazonaws.com/opnl/AR.conus/VP.001-003/ds.temp.bin',
 ]
-API_MINUTES = 6        # the api.weather.gov pass stops after this long (a slow or throttled day): the
-                       # grid still gets read, and the page fetches whatever is missing itself
+API_MINUTES = 10       # the api.weather.gov pass stops after this long (a slow or throttled day): the
+                       # grid still gets read, and the page fetches whatever is missing itself. It
+                       # usually takes 1½-2 minutes; on Dec 16 2026 the API answered ~4x slower and
+                       # 6 minutes left a quarter of the checkpoints (the warm end of the list) unread
 MAX_STEP_HOURS = 3     # an hour between two grid times at most this far apart is read in between them
 # Checked against api.weather.gov's own hourly forecast at the checkpoints: a
 # day read partly through 3-hour steps had its 5-hour lows within 2°F 99.8% of

@@ -24,7 +24,9 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # room for the weather-service pass (up to 10 minutes, API_MINUTES), the grid, and the
+    # rare Census step below (up to 8 minutes, only when the ZIP points change)
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
