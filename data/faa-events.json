@@ -1,1 +1,1 @@
-[]
+[{"airportId":"ASE","departureDelay":null,"groundDelay":{"avgDelay":130.0,"endTime":"2026-12-20T04:59:00Z","impactingCondition":"airport volume","maxDelay":279,"startTime":"2026-12-19T16:30:00Z"},"groundStop":null},{"airportId":"CLT","departureDelay":{"averageDelay":"30","reason":"WX:Snow/Ice","trend":"increasing"},"groundDelay":null,"groundStop":null},{"airportId":"TEB","departureDelay":{"averageDelay":"30","reason":"VOL:Volume","trend":"increasing"},"groundDelay":null,"groundStop":null}]
