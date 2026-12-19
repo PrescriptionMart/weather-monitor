@@ -1,1 +1,1 @@
-[{"airportId":"DFW","departureDelay":null,"groundDelay":{"avgDelay":28.0,"endTime":"2026-12-19T03:59:00Z","impactingCondition":"other","maxDelay":93,"startTime":"2026-12-18T23:30:00Z"},"groundStop":null},{"airportId":"YVR","departureDelay":null,"groundDelay":{"avgDelay":30.0,"endTime":"2026-12-19T03:29:00Z","impactingCondition":"other","maxDelay":58,"startTime":"2026-12-19T00:00:00Z"},"groundStop":null}]
+[{"airportId":"MIA","departureDelay":{"averageDelay":"60","reason":"TM Initiatives:MIT:WX","trend":"decreasing"},"groundDelay":null,"groundStop":null}]
