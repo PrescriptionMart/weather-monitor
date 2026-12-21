@@ -1,1 +1,1 @@
-[]
+[{"airportId":"PHX","departureDelay":{"averageDelay":"45","reason":"TM Initiatives:ESP:VOL","trend":"increasing"},"groundDelay":null,"groundStop":null},{"airportId":"RIL","departureDelay":null,"groundDelay":{"avgDelay":49.0,"endTime":"2026-12-22T01:59:00Z","impactingCondition":"airport volume","maxDelay":101,"startTime":"2026-12-21T17:00:00Z"},"groundStop":null}]
