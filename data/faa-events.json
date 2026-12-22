@@ -1,1 +1,1 @@
-[{"airportId":"JFK","departureDelay":{"averageDelay":"15","reason":"VOL:Compacted Demand","trend":"increasing"},"groundDelay":null,"groundStop":null},{"airportId":"SEA","departureDelay":null,"groundDelay":{"avgDelay":112.0,"endTime":"2026-12-22T07:59:00Z","impactingCondition":"snow or ice","maxDelay":256,"startTime":"2026-12-21T23:00:00Z"},"groundStop":null},{"airportId":"YYC","departureDelay":null,"groundDelay":{"avgDelay":31.0,"endTime":"2026-12-22T05:59:00Z","impactingCondition":"snow or ice","maxDelay":125,"startTime":"2026-12-22T03:00:00Z"},"groundStop":null}]
+[]
