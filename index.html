@@ -75,7 +75,7 @@
     .header .updated { font-size: 14px; color: var(--header-sub); }
     .header :focus-visible { outline-color: var(--teal); }
     .linkbtn { background: none; border: 0; color: var(--header-fg); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px 2px; }
-    .linkbtn:disabled { opacity: .6; cursor: default; }
+    .linkbtn[aria-disabled="true"] { opacity: .6; cursor: default; }
     .theme-toggle { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); color: var(--header-fg); width: 38px; height: 38px; border-radius: var(--radius-pill);
       cursor: pointer; font-size: 15px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
     .theme-toggle:hover { background: rgba(255,255,255,.2); }
@@ -102,7 +102,7 @@
     .btn { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 22px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
       color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     .btn:hover { background: var(--surface-2); }
-    .btn:disabled { cursor: default; }
+    .btn[aria-disabled="true"] { opacity: .6; cursor: default; }
     .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
     .btn-primary:hover { background: var(--text); opacity: .88; }
 
@@ -115,6 +115,7 @@
     .hero .small { font-size: 14.5px; margin-top: 8px; }
     .strip { display: flex; gap: 10px; align-items: flex-start; background: var(--k-bg); border: 1px solid var(--k-bd); color: var(--k-fg); border-radius: min(14px, var(--radius-lg)); padding: 12px 16px; margin-top: 14px; line-height: 1.45; }
     .acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    #copied:empty { position: absolute; }   /* takes no room until it says something */
 
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px 24px 24px; margin-bottom: 20px; }
     .draft-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 17px; }
@@ -162,7 +163,7 @@
     .days li { list-style: none; padding: 8px 0; border-top: 1px solid var(--border-2); }
     .days li:first-of-type { border-top: 0; }
     .days .v { display: flex; gap: 8px; align-items: center; font-weight: 700; color: var(--k-fg); }
-    .days p { font-size: 14.5px; }
+    .days p, .days .small { font-size: 14.5px; }
     .foot { font-size: 13px; color: var(--text-muted); text-align: center; padding: 4px 0 20px; line-height: 1.5; }
 
     @media (max-width: 960px) {
@@ -329,7 +330,9 @@
 //     that run into them.
 //   - Clouds alone are clear. (They used to count, and a year of airport
 //     records had 2 nights in 360 that would have read clear everywhere.)
-//   - Every box starts in Houston, so a hold in Houston holds everything.
+//   - Every box starts in Houston, so a hold in Houston holds everything, and
+//     no other airport is called clear on a night when Houston is a caution or
+//     isn't checked.
 //   - Missing is never clear: an airport whose forecast or warnings didn't
 //     load leaves the night not checked.
 //   - Ship nights, delivery days and holidays come from winter-core.js, so
@@ -408,7 +411,7 @@ const HubRules = (function (W) {
   const worst = (reasons) => reasons.reduce((a, b) => !a || RANK[b.risk] > RANK[a.risk] || (b.risk === a.risk && b.weight > a.weight) ? b : a, null);
 
   // OpenWeatherMap's descriptions in plain words
-  const SKY = { 'clear sky': 'Clear', 'few clouds': 'Mostly clear', 'scattered clouds': 'Partly cloudy', 'broken clouds': 'Mostly cloudy', 'overcast clouds': 'Cloudy' };
+  const SKY = { 'clear sky': 'Clear sky', clear: 'Clear sky', 'few clouds': 'Mostly clear', 'scattered clouds': 'Partly cloudy', 'broken clouds': 'Mostly cloudy', 'overcast clouds': 'Cloudy' };
   function plainSky(desc) {
     const d = (desc || '').toLowerCase(), heavy = /heavy|extreme/.test(d);
     if (/thunder/.test(d)) return 'Thunderstorms' + (heavy && /rain/.test(d) ? ' with heavy rain' : '');
@@ -430,7 +433,7 @@ const HubRules = (function (W) {
     if (wind > 35) out.push(blowing('high', 72));
     if (r.vis !== null && r.vis < 400) out.push(reason('high', 70, 'Almost no visibility'));   // under 1/4 mile
     if (r.temp !== null && r.temp < 15 && wet) out.push(reason('high', 68, `${sky} at ${Math.round(r.temp)}°F`));
-    if (thunder) out.push(reason('medium', 50, sky));
+    if (thunder || /squall/.test(d)) out.push(reason('medium', 50, sky));
     const strikes = [];
     if (!light && !thunder && /rain|snow|shower|fog|mist/.test(d)) strikes.push(reason('medium', /snow/.test(d) ? 48 : 40, sky));
     if (wind > 22) strikes.push(blowing('medium', 35));
@@ -452,10 +455,11 @@ const HubRules = (function (W) {
   // "snow" above that, so both of the last two count. Each part of a sentence
   // is read on its own: "rain and a slight chance of sleet" is rain, and the
   // closing "Chance of precipitation is 80%" no longer makes "snow likely"
-  // read as only a chance.
+  // read as only a chance. "Little or no snow accumulation expected" is about
+  // how deep it gets, not whether it snows (snowAmount reads those).
   function writtenReasons(text) {
     const out = [];
-    (text || '').toLowerCase().split(/\.(?:\s+|$)/).forEach(sentence => {
+    (text || '').toLowerCase().split(/\.(?:\s+|$)/).filter(s => !/accumulation/.test(s)).forEach(sentence => {
       sentence.split(/,? then | and (?=(?:a )?(?:slight )?chance|patchy|areas of|widespread|isolated|scattered)/).forEach(p => {
         const odds = /slight chance|isolated/.test(p) ? 'Slight chance of ' : /chance|scattered|\bfew\b|patchy|could|\bmay\b|possible/.test(p) ? 'Chance of ' : '';
         const say = (risk, weight, what) => out.push(reason(risk, weight, odds ? odds + what : cap(what)));
@@ -463,8 +467,11 @@ const HubRules = (function (W) {
         if (/(could|may) be severe/.test(p)) say('medium', 53, 'severe storms');
         if (/heavy rain|rain (could|may) be heavy/.test(p)) say('medium', 52, 'heavy rain');
         if (/thunderstorm/.test(p)) say('medium', odds ? 39 : 50, 'thunderstorms');
-        if (/dense fog|freezing fog/.test(p)) out.push(/patchy/.test(p) ? reason('borderline', 15, 'Patchy dense fog') : reason('medium', 45, 'Dense fog'));
+        const [murk] = /(dense |freezing )?fog|blowing snow/.exec(p) || [], patchy = /patchy/.test(p);
+        if (murk) out.push(reason(!/dense|freezing/.test(murk) ? 'low' : patchy ? 'borderline' : 'medium', patchy ? 15 : 45, cap((patchy ? 'patchy ' : '') + murk)));
         if (/gusty winds|wind gusts/.test(p)) say('medium', 34, 'gusty wind');
+        const gust = /gusts as high as (\d+)/.exec(p);   // named when strong; the advisories decide whether it counts
+        if (gust && +gust[1] > 35) out.push(reason('low', 4, `Gusts to ${gust[1]} mph`));
         const q = p.replace(/snow showers?/g, 'snow').replace(/blowing snow|freezing (rain|drizzle)|showers and thunderstorms?/g, '');
         const wet = list([/rain|shower|sprinkle|drizzle/.test(q) && 'rain', /sleet|ice pellets/.test(q) && 'sleet', /snow|flurr/.test(q) && 'snow'].filter(Boolean));
         if (!wet) return;
@@ -495,8 +502,12 @@ const HubRules = (function (W) {
   function readAlert(p) {
     const time = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : null; };
     const openEnded = !p.ends && !!(p.parameters && p.parameters.VTEC);
-    return { event: p.event || 'Weather alert', headline: p.headline || '', from: time(p.onset) || time(p.effective) || 0, to: openEnded ? null : time(p.ends) || time(p.expires) };
+    return { event: p.event || 'Weather alert', from: time(p.onset) || time(p.effective) || 0, to: openEnded ? null : time(p.ends) || time(p.expires) };
   }
+  // A cancelled or replaced warning can stay on the active list, marked "Past",
+  // until it would have ended. Tests and drills are on that list too.
+  const inForce = (p) => p.urgency !== 'Past' && p.messageType !== 'Cancel' && (p.status || 'Actual') === 'Actual';
+  const readAlerts = (features) => features.map(f => f.properties).filter(inForce).map(readAlert);
   // "until Wed 6 AM", "from Wed 6 PM to Thu noon", "until further notice"
   function alertWhen(a, now) {
     const start = a.from > now ? 'from ' + dayClock(a.from) : '';
@@ -519,7 +530,10 @@ const HubRules = (function (W) {
     return false;
   }
   function faaReasons(ev, win) {
-    const out = [], during = (x) => x && overlaps(Date.parse(x.startTime), Date.parse(x.endTime), win);
+    const out = [], during = (x) => {   // no end given: allow it a day
+      const from = x ? Date.parse(x.startTime) || 0 : 0;
+      return !!x && overlaps(from, Date.parse(x.endTime) || (from || win.from) + 24 * HOUR, win);
+    };
     if (ev && ev.airportClosure && closedDuring(ev.airportClosure, win)) out.push(reason('high', 100, 'Airport closed'));
     if (ev && during(ev.groundStop)) out.push(reason('medium', 58, 'FAA ground stop'));
     if (ev && during(ev.groundDelay)) out.push(reason('medium', 56, 'FAA delays'));
@@ -530,7 +544,7 @@ const HubRules = (function (W) {
   // src: {owm: readings, nws: periods, alerts, faa}. null = it didn't load,
   // which is never the same as an empty list (nothing to report).
   function judge(src, win) {
-    const slots = (src.owm || []).filter(r => r.t >= win.from && r.t < win.to + HOUR);   // through 4:59
+    const slots = (src.owm || []).filter(r => r.desc && r.t >= win.from && r.t < win.to + HOUR);   // through 4:59; no words, no reading
     const period = mainPeriod(src.nws || [], win);
     const cell = { risk: 'low', win, period, slots: slots.length, wind: 0, low: null, noWarnings: !src.alerts, alerts: (src.alerts || []).filter(a => overlaps(a.from, a.to === null ? Infinity : a.to, win)) };
     if (!slots.length && !period) {
@@ -542,11 +556,15 @@ const HubRules = (function (W) {
       cell.wind = Math.round(Math.max(...slots.map(r => r.wind || 0)));
       const temps = slots.map(r => r.temp).filter(t => t !== null);
       if (temps.length) cell.low = Math.round(Math.min(...temps));
-    } else {
-      cell.wind = Math.max(0, ...(period.wind.match(/\d+/g) || []).map(Number));   // "15 to 25 mph"
-      reasons.push(...readingReasons({ desc: '', wind: cell.wind, vis: null, temp: null }));
     }
-    cell.sky = worst(reasons) || { label: slots.length ? plainSky(cloudiest(slots)) : cap(period.short.toLowerCase()) };   // the weather itself
+    // The written forecast gives one wind for the whole evening and night ("15 to
+    // 25 mph"), so next to the 3-hour readings it only counts from a caution up.
+    const windy = Math.max(0, ...((period && period.wind.match(/\d+/g)) || []).map(Number));
+    if (windy > 22 || !slots.length) {
+      cell.wind = Math.max(cell.wind, windy);
+      reasons.push(...readingReasons({ desc: '', wind: windy, vis: null, temp: null }));
+    }
+    cell.sky = worst(reasons) || { label: slots.length ? plainSky(cloudiest(slots)) : SKY[period.short.toLowerCase()] || cap(period.short.toLowerCase()) };   // the weather itself
     reasons.push(...faaReasons(src.faa, win));
     cell.alerts.forEach(a => {
       const risk = alertRisk(a.event);
@@ -568,13 +586,20 @@ const HubRules = (function (W) {
   // the night period that covers most of the window ("Tonight", "Overnight", "Wednesday Night")
   function mainPeriod(periods, win) {
     let best = null, most = 0;
-    periods.forEach(p => { const share = Math.min(p.to, win.to) - Math.max(p.from, win.from); if (p.night && share > most) { best = p; most = share; } });
+    periods.forEach(p => { const share = Math.min(p.to, win.to) - Math.max(p.from, win.from); if (p.night && p.text && share > most) { best = p; most = share; } });
     return best;
   }
 
-  // In the table, a hold in Houston covers its whole night: nothing leaves, so
-  // no other airport can say "clear to ship" next to it.
-  const shown = (cell, start) => start.risk === 'high' && cell.risk !== 'high' ? { ...cell, risk: 'high', reason: 'Houston is on hold', heldAtStart: true } : cell;
+  // What a night means for a box that goes through this airport. It starts in
+  // Houston, so no airport is better off than Houston is: when nothing leaves
+  // there, "clear to ship" next to it would be wrong. The table and the advice
+  // both read this.
+  function shown(cell, start) {
+    const RANKS = { medium: 1, loading: 2, unknown: 2, high: 3 }, rank = (c) => RANKS[c.risk] || 0;
+    if (rank(start) <= rank(cell)) return cell;
+    const why = { high: ' is on hold', medium: ' is a caution' }[start.risk] || { warnings: '’s storm warnings didn’t load', range: ' has no forecast yet' }[start.missing] || '’s forecast didn’t load';
+    return { ...cell, risk: start.risk, missing: start.missing === 'range' ? 'range' : undefined, reason: 'Houston' + why, fromStart: true };
+  }
 
   // ---- the call -------------------------------------------------------------------------
   const fine = (cell) => RANK[cell.risk] < 2;
@@ -588,7 +613,7 @@ const HubRules = (function (W) {
     return bits.join(bits.length > 2 ? '; ' : ', and ');
   }
   function missingText(hubs, i) {
-    const none = hubs.filter(h => h.cells[i].missing === 'forecast'), warn = hubs.filter(h => !none.includes(h) && h.cells[i].noWarnings && h.cells[i].risk !== 'high');
+    const none = hubs.filter(h => h.cells[i].missing === 'forecast' || (!i && h.cells[i].missing === 'range')), warn = hubs.filter(h => !none.includes(h) && h.cells[i].noWarnings && h.cells[i].risk !== 'high');
     const which = (hs) => hs.length === hubs.length ? '' : ` for ${cities(hs)}`;
     return [none.length && `The forecast didn’t load${which(none)}.`, warn.length && `Storm warnings didn’t load${which(warn)}.`].filter(Boolean);
   }
@@ -599,9 +624,14 @@ const HubRules = (function (W) {
     const held = at('high'), unknown = at('unknown'), caution = at('medium'), watch = at('borderline'), origin = hubs.find(h => h.origin);
     const all = held.includes(origin) || held.length === hubs.length;
     const status = held.length ? 'high' : unknown.length ? 'unknown' : night.gap || caution.length ? 'medium' : watch.length ? 'borderline' : 'low';
-    const c = { status, night, when, held, unknown, caution, watch, all, title: '', why: [], todo: [], ahead: [], next: null };
+    // the airports a box can still go through, by what the table says about them
+    const via = (test) => hubs.filter(h => h !== origin && test(shown(h.cells[0], origin.cells[0])));
+    const go = via(fine), care = via(x => x.risk === 'medium'), blind = via(x => x.risk === 'unknown');
+    const c = { status, night, when, held, unknown, caution, watch, all, go, care, title: '', why: [], todo: [], ahead: [], next: null, missing: missingText(hubs, 0) };
     const overnight = (hs) => because(hs, 0, hubs.length) + ' overnight.';
     const noDelivery = night.gap && `No ${night.gap.day} delivery (${night.gap.holiday})`, arrives = `A box shipped ${when} would arrive ${dayDate(night.deliv)}.`;
+    const careful = (where) => `${where ? `Through ${where}, ship` : 'Ship'} time-sensitive shipments only and notify patients proactively.`;
+    const goText = go.length ? [`${withCarrier(go)} ${go.length > 1 ? 'are' : 'is'} clear to ship.`] : [];
 
     if (status === 'high') {
       c.title = all ? `Hold all next-day air ${when}` : `Hold next-day air through ${cities(held)} ${when}`;
@@ -610,22 +640,20 @@ const HubRules = (function (W) {
       if (night.gap) c.why.push(`There’s also no ${night.gap.day} delivery (${night.gap.holiday}).`);
       c.next = nextNight(nights, all ? hubs : hubs.filter(h => h === origin || held.includes(h)));
       c.todo.push(nextText(c));
+      const risky = (c.next && c.next.cautions) || [];
+      if (risky.length) c.todo.push(`${cap(list(risky.map(n => n.name)))} ${risky.length > 1 ? 'are cautions' : 'is a caution'} too, so ship time-sensitive shipments only.`);
       if (!all) {
-        c.why.push(...missingText(hubs, 0));
-        const others = hubs.filter(h => h !== origin && !held.includes(h)), start = origin.cells[0];
-        const go = others.filter(h => fine(h.cells[0]) && fine(start)), care = others.filter(h => h.cells[0].risk === 'medium' || (fine(h.cells[0]) && start.risk === 'medium'));
-        const blind = others.filter(h => h.cells[0].risk === 'unknown');
-        if (night.gap) c.todo.push(`Through the other airports, hold next-day air unless the box can wait until ${dayDate(night.deliv)}.`);
+        c.why.push(...c.missing);
+        if (origin.cells[0].risk === 'unknown') c.todo.push('Hold everything else until Houston’s forecast is checked.');
         else {
-          if (go.length) c.todo.push(`${withCarrier(go)} ${go.length > 1 ? 'are' : 'is'} clear to ship.`);
-          if (care.length) c.todo.push(`Through ${withCarrier(care)}, ship time-sensitive shipments only and notify patients proactively.`);
-          if (start.risk === 'unknown') c.todo.push('Hold everything else until Houston’s forecast is checked.');
-          else if (blind.length) c.todo.push(`Don’t ship through ${withCarrier(blind)} until ${blind.length > 1 ? 'their forecasts are' : 'its forecast is'} checked.`);
+          if (night.gap) c.todo.push(`Through the other airports, hold next-day air unless the box can wait until ${dayDate(night.deliv)}.`);
+          else c.todo.push(...(care.length ? [careful(withCarrier(care))] : []), ...goText);
+          if (blind.length) c.todo.push(`Don’t ship through ${withCarrier(blind)} until ${blind.length > 1 ? 'their forecasts are' : 'its forecast is'} checked.`);
         }
       }
     } else if (status === 'unknown') {
       c.title = `Can’t clear ${when} yet`;
-      c.why.push(...missingText(hubs, 0), caution.length ? overnight(caution) : unknown.length < hubs.length ? 'What did load looks fine.' : '');
+      c.why.push(...c.missing, caution.length ? overnight(caution) : unknown.length < hubs.length ? 'What did load looks fine.' : '');
       if (night.gap) c.why.push(`${noDelivery}: a box shipped ${when} would arrive ${dayDate(night.deliv)}.`);
       c.todo.push('Refresh in a minute. If it still won’t load, check weather.gov before you ship.');
     } else {
@@ -636,7 +664,7 @@ const HubRules = (function (W) {
       } else if (status === 'medium') {
         c.title = `Ship with caution ${when}`;
         c.why.push(overnight(caution), 'Delays are possible.');
-        c.todo.push('Ship time-sensitive shipments only and notify patients proactively.');
+        c.todo.push(careful(go.length ? withCarrier(care) : ''), ...goText);
       } else if (status === 'borderline') {
         c.title = `Ship ${when} with monitoring`;
         c.why.push(overnight(watch));
@@ -647,8 +675,7 @@ const HubRules = (function (W) {
         c.why.push(`No ${chance ? 'weather delays' : 'rain, snow, fog or strong wind'} expected at any of the ${count(hubs.length)} airports overnight.`);
       }
       // a caution whose warnings didn't load could be hiding a hold
-      const blind = missingText(hubs, 0);
-      if (blind.length) c.why.push(...blind, 'Check weather.gov too.');
+      if (c.missing.length) c.why.push(...c.missing, 'Check weather.gov too.');
     }
     if (idle) c.why.unshift(`Nothing ships today (${idle}).`);
     if (night.saturdayOnly) c.why.unshift('Friday is for Saturday-delivery boxes only.');
@@ -665,12 +692,15 @@ const HubRules = (function (W) {
   }
   // The best later night for a held box: the first fine one, or else the first
   // that's only a caution. Friday counts just as a Saturday-delivery option.
+  // `unsure`: none of them is fine, but not all of them could be checked.
   function nextNight(nights, hubs) {
     const later = nights.map((n, i) => ({ ...n, cells: hubs.map(h => h.cells[i]) })).slice(1).filter(n => !n.gap);
     const good = (n) => n.cells.every(fine), ok = (n) => n.cells.every(c => RANK[c.risk] < 3);
     const week = later.filter(n => !n.saturdayOnly), best = week.find(good) || week.find(ok) || null;
-    const saturday = later.find(n => n.saturdayOnly && good(n) && (!best || n.offset < best.offset)) || null;
-    return best || saturday ? { night: best, caution: !!best && !good(best), saturday } : null;
+    const saturday = later.find(n => n.saturdayOnly && (good(n) || (ok(n) && !(best && good(best)))) && (!best || n.offset < best.offset)) || null;
+    const picks = [saturday, best].filter(Boolean), cautions = picks.filter(n => !good(n));
+    if (cautions.length === picks.length && later.some(n => !n.cells.some(c => c.risk === 'high') && n.cells.some(c => c.noWarnings || c.missing === 'forecast'))) return { unsure: true };
+    return picks.length ? { night: best, saturday, cautions } : null;
   }
   const shipDay = (n) => n.offset === 1 ? `tomorrow (${weekday(n.ship)})` : weekday(n.ship);
   // "tomorrow (Friday) with Saturday delivery, or Monday for delivery Tuesday"
@@ -678,9 +708,9 @@ const HubRules = (function (W) {
   function nextText(c) {
     const x = c.next;
     if (!x) return 'No good night in the forecast yet. Consider 2-day or ground for clinically appropriate shipments.';
+    if (x.unsure) return 'The later nights didn’t fully load, so refresh before you pick a new ship date.';
     const wait = W.daysBetween(c.night.deliv, (x.saturday || x.night).deliv);
-    return (c.all ? `Ship ${nextDays(x)} instead.` : `Ship those boxes ${nextDays(x)}.`) + (wait > 0 ? ` Patients should expect ${x.saturday && x.night ? 'at least ' : ''}a ${wait}-day delay.` : '')
-      + (x.caution ? ` ${cap(x.night.name)} is a caution too, so ship time-sensitive shipments only.` : '');
+    return (c.all ? `Ship ${nextDays(x)} instead.` : `Ship those boxes ${nextDays(x)}.`) + (wait > 0 ? ` Patients should expect ${x.saturday && x.night ? 'at least ' : ''}a ${wait}-day delay.` : '');
   }
   const aheadTitle = (a) => cap(a.text) + '.';
   const aheadText = (a, now) => (a.lead.top.alert ? `${a.lead.top.alert.event} ${alertWhen(a.lead.top.alert, now)} (Central)` : a.lead.label) + (a.lead.snow ? ', ' + a.lead.snow : '') + '.';
@@ -698,19 +728,23 @@ const HubRules = (function (W) {
   // Both are null when there's no honest message to send yet.
   const headsUp = (c) => c.ahead.map(a => `Heads up: ${a.text} (${lower(a.lead.label)}).`).join(' ');
   const holding = (c) => c.all ? 'all next-day air shipments' : `next-day air shipments through ${withCarrier(c.held)}`;
+  const picked = (c) => c.next && !c.next.unsure;
+  const LATER = 'We will share a new ship date as soon as there is one.';
+  // Beside a hold: no delivery that Friday, and what goes through the other airports.
+  const besides = (c) => [c.night.gap && !c.all ? `There is also no ${c.night.gap.day} delivery (${c.night.gap.holiday}).` : '', ...c.todo.slice(1)].filter(Boolean).join(' ');
+  // A caution that could still turn into a hold, because its warnings didn't load.
+  const unsettled = (c) => c.missing.length ? [...c.missing, 'This could still change.'].join(' ') : '';
   function teamMessage(c) {
     const when = c.when, body = [];
     if (c.status === 'unknown') return null;
     if (c.status === 'high') {
       body.push(`Due to forecasted severe weather overnight (${because(c.held, 0)}), we are holding ${holding(c)} ${when === 'tonight' ? 'today' : when} to avoid hub delays.`);
-      body.push(c.next ? `Please schedule ${c.all ? '' : 'those '}deliveries to ship ${nextDays(c.next)} whenever possible.` : 'There is no good night in the forecast yet. We will share a new ship date as soon as there is one.');
-      if (c.night.gap && !c.all) body.push(`There is also no ${c.night.gap.day} delivery (${c.night.gap.holiday}).`);
-      body.push(...c.todo.slice(1));
+      body.push(picked(c) ? `Please schedule ${c.all ? '' : 'those '}deliveries to ship ${nextDays(c.next)} whenever possible.` : (c.next ? '' : 'There is no good night in the forecast yet. ') + LATER, besides(c));
     } else if (c.night.gap) {
       body.push(`There is no ${c.night.gap.day} delivery (${c.night.gap.holiday}). A next-day air box shipped ${when} would arrive ${dayDate(c.night.deliv)}, so please hold next-day air unless the box can wait until then.`);
-      if (c.caution.length) body.push(`Weather delays are also possible: ${because(c.caution, 0)}.`);
+      if (c.caution.length) body.push(`Weather delays are also possible: ${because(c.caution, 0)}.`, unsettled(c));
     } else if (c.status === 'medium') {
-      body.push(`Please use caution with next-day air ${when}: ${because(c.caution, 0)}. Delays are possible.`, 'Ship time-sensitive shipments only and notify patients proactively.');
+      body.push(`Please use caution with next-day air ${when}: ${because(c.caution, 0)}. Delays are possible.`, c.todo.join(' '), unsettled(c));
     } else {
       body.push(`No shipping concerns ${when}. Overnight conditions at all hubs look acceptable for next-day air. Standard operations.`);
       if (c.status === 'borderline') body.push(`We are watching ${because(c.watch, 0)}.`);
@@ -723,14 +757,13 @@ const HubRules = (function (W) {
     if (c.status === 'unknown') return null;
     if (c.status === 'high') return mail(`Heads up: holding ${c.all ? 'all next-day air' : `next-day air through ${cities(c.held)}`} ${when}`,
       `Quick update: severe weather is forecast overnight (${because(c.held, 0)}).`,
-      `We're holding ${holding(c)} ${when} to avoid hub delays. ${c.next ? `The plan is to ship ${nextDays(c.next)} instead.` : 'Expect a delay of several days: there is no good night in the forecast yet.'}`,
-      c.night.gap && !c.all ? `There is also no ${c.night.gap.day} delivery (${c.night.gap.holiday}), so other next-day air shipped ${when} would arrive ${dayDate(c.night.deliv)}.` : '', more);
+      `We're holding ${holding(c)} ${when} to avoid hub delays. ${picked(c) ? `The plan is to ship ${nextDays(c.next)} instead.` : (c.next ? '' : 'Expect a delay of several days: there is no good night in the forecast yet. ') + LATER}`, besides(c), more);
     if (c.night.gap) return mail(`Heads up: no ${c.night.gap.day} delivery (${c.night.gap.holiday})`,
       `Quick update: there is no delivery on ${c.night.gap.day} (${c.night.gap.holiday}). A next-day air box shipped ${when} would arrive ${dayDate(c.night.deliv)}.`,
-      `We're holding next-day air ${when} unless the box can wait until then.${c.caution.length ? ` Weather delays are also possible: ${because(c.caution, 0)}.` : ''}`, more);
+      `We're holding next-day air ${when} unless the box can wait until then.${c.caution.length ? ` Weather delays are also possible: ${because(c.caution, 0)}.` : ''}`, unsettled(c), more);
     if (c.status === 'medium') return mail(`Heads up: weather advisory ${when} at ${cities(c.caution)}`,
       `Quick update: weather delays are possible overnight (${because(c.caution, 0)}).`,
-      `Time-sensitive shipments are going out, but some packages may run behind. We're monitoring and will adjust if conditions worsen.`, headsUp(c), more);
+      `${c.go.length ? `Through ${withCarrier(c.care)}, only time-sensitive shipments are going out, and they may run behind. ${c.todo[1]}` : 'Time-sensitive shipments are going out, but some packages may run behind.'} We're monitoring and will adjust if conditions worsen.`, unsettled(c), headsUp(c), more);
     return mail(`Update: clear to ship ${when}, ${(c.night.offset < 2 ? dayDate : monthDay)(c.night.ship)}`, `Quick update: overnight conditions look acceptable at all hubs. Standard operations ${when}.`, headsUp(c));
   }
 
@@ -752,14 +785,15 @@ const HubRules = (function (W) {
     return out;
   }
   function tropicalLine(d) {
+    const lost = ['Atlantic', 'East Pacific'].filter(b => !(d.outlooks || []).some(o => o.basin === b));   // not the same as "nothing expected"
     const storms = (d.storms || []).map(s => `${s.classification || 'Storm'} ${s.name}, ${s.basin}${s.windMph ? ` (${s.windMph} mph)` : ''}.`);
     const watched = (d.outlooks || []).map(o => ({ basin: o.basin, chances: (o.areas || []).map(a => a.chance7day || 0).filter(Boolean) })).filter(o => o.chances.length)
       .map(o => `${o.basin}: ${count(o.chances.length)} area${o.chances.length > 1 ? 's' : ''} being watched, up to ${Math.max(...o.chances)}% likely to form in 7 days.`);
-    return [...storms, ...watched].join(' ') || 'None expected in the next 7 days.';
+    return [...storms, ...watched, lost.length ? `The ${list(lost)} outlook${lost.length > 1 ? 's' : ''} didn’t load. Look at the hurricane center’s page.` : ''].filter(Boolean).join(' ') || 'None expected in the next 7 days.';
   }
 
   return { HOME_TZ, NIGHTS, RANK, HOLD_ALERTS, CAUTION_ALERTS, list, cap, weekday, monthDay, dayDate, clock, dayClock, stamp, parts, homeToday, zoned, sortWindow, shipNights, idleToday,
-    plainSky, readingReasons, writtenReasons, snowAmount, worst, alertRisk, readAlert, alertWhen, closedDuring, faaReasons, judge, shown, callFor, aheadTitle, aheadText, gapNote, teamMessage, emailDraft, faaLines, tropicalLine };
+    plainSky, readingReasons, writtenReasons, snowAmount, worst, alertRisk, readAlerts, alertWhen, closedDuring, faaReasons, judge, shown, callFor, aheadTitle, aheadText, gapNote, teamMessage, emailDraft, faaLines, tropicalLine };
 })(typeof WinterCore === 'undefined' ? null : WinterCore);
 // ==== end hub rules ==========================================================
 
@@ -843,7 +877,7 @@ async function getWritten(p) {
   const at = `${p.lat},${p.lon}`, saved = savedPoints()[at];
   const read = async (url) => {
     const periods = ((await get(url, NWS)).properties.periods || []).map(q => ({ name: q.name, night: q.isDaytime === false, from: Date.parse(q.startTime), to: Date.parse(q.endTime) || Date.parse(q.startTime) + 12 * 60 * MIN,
-      short: q.shortForecast || '', text: q.detailedForecast || q.shortForecast || '', wind: typeof q.windSpeed === 'string' ? q.windSpeed : '' }));
+      short: q.shortForecast || '', text: q.detailedForecast || q.shortForecast || '', wind: typeof q.windSpeed === 'string' ? q.windSpeed : '' })).filter(q => q.text);
     if (!periods.length) throw new LoadError(NWS, 500);
     return periods;
   };
@@ -854,7 +888,9 @@ async function getWritten(p) {
   return periods;
 }
 async function getAlerts(p) {
-  return ((await get(`https://api.weather.gov/alerts/active?point=${p.lat},${p.lon}`, NWS)).features || []).map(f => R.readAlert(f.properties));
+  const { features } = await get(`https://api.weather.gov/alerts/active?point=${p.lat},${p.lon}`, NWS);
+  if (!Array.isArray(features)) throw new LoadError(NWS, 500);   // an answer without a list isn't "no warnings"
+  return R.readAlerts(features);
 }
 
 // ---- what's loaded ------------------------------------------------------------------
@@ -866,8 +902,8 @@ let got = {};                  // id → {owm, nws, alerts: {at, data}}
 const failures = {};           // id → {owm, nws, alerts: LoadError}: what didn't answer when last asked
 const pending = new Set();     // ids being loaded now
 let busy = false, firstLoad = true, lastLoad = 0;
-let faa = null;                // {events, at}, or false when it didn't load
-let tropical = null;
+let faa = null;                // {events, at: when it was checked, null if we can't tell}, or false when it didn't load
+let tropical = null;           // its one line of text, or false when it didn't load
 let details = new Set(), draft = '', citiesOpen = false;   // what the reader has opened
 
 const SOURCES = { owm: getReadings, nws: getWritten, alerts: getAlerts };
@@ -883,24 +919,26 @@ async function loadPlace(p) {
 async function load() {
   if (busy) return;
   busy = true; lastLoad = Date.now();
-  loadFaa(); loadTropical();
-  if (citiesOpen) OTHER_CITIES.forEach(loadPlace);
-  const work = Promise.all(HUBS.map(loadPlace));
-  render();
-  await work;
-  busy = false; firstLoad = false;
+  try {
+    loadFaa(); loadTropical();
+    if (citiesOpen) OTHER_CITIES.forEach(loadPlace);
+    const work = Promise.all(HUBS.map(loadPlace));
+    render();
+    await work;
+  } finally { busy = firstLoad = false; }   // whatever goes wrong, the next refresh still runs
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.fromEntries(HUBS.map(h => [h.id, got[h.id]])))); } catch (e) {}
   render();
 }
 async function loadFaa() {
   try {
     const [events, at] = await Promise.all([get('data/faa-events.json', 'this site'), get('data/faa-events.timestamp', 'this site', 'text')]);
-    faa = { events, at: Date.parse(at.trim()) };
+    if (!Array.isArray(events)) throw new LoadError('this site', 500);
+    faa = { events, at: Date.parse(at.trim()) || null };
   } catch (e) { faa = faa || false; }
   render();
 }
 async function loadTropical() {
-  try { tropical = await get('data/nhc-outlook.json', 'this site'); } catch (e) { tropical = tropical || false; }
+  try { tropical = R.tropicalLine(await get('data/nhc-outlook.json', 'this site')); } catch (e) { tropical = tropical || false; }
   render();
 }
 
@@ -949,17 +987,18 @@ const weatherLine = (c, wind) => esc([c.sky.label, c.wind > wind && !c.sky.wind 
 function render() {
   const now = Date.now(), v = view(now);
   renderHeader();
+  clearOldZip(now);
   renderCall(v);
   renderDraft(v.call);
   renderNights(v);
   renderFaa(now);
-  $('tropical').textContent = tropical ? R.tropicalLine(tropical) : tropical === false ? 'Couldn’t load. Look at the hurricane center’s page.' : 'Loading…';
+  $('tropical').textContent = tropical || (tropical === false ? 'Couldn’t load. Look at the hurricane center’s page.' : 'Loading…');
   renderCities(v);
 }
 function renderHeader() {
   const times = HUBS.flatMap(h => Object.values(got[h.id] || {}).map(g => g.at));
   $('updated').textContent = busy ? (firstLoad ? 'Loading…' : 'Refreshing…') : times.length ? 'Updated ' + time(Math.max(...times)) : 'Not loaded';
-  $('refresh').disabled = busy;
+  $('refresh').setAttribute('aria-disabled', String(busy));   // not `disabled`, which would drop the keyboard's place
 }
 function renderCall({ now, call }) {
   $('call').className = 'hero k-' + (call ? call.status : 'loading');
@@ -971,7 +1010,7 @@ function renderCall({ now, call }) {
     ${call.ahead.map(a => strip('high', `<b>${esc(R.aheadTitle(a))}</b> ${esc(R.aheadText(a, now))}`)).join('')}${old ? strip('medium', esc(old)) : ''}`);
 }
 // "No internet connection": what stopped the airports that couldn't be checked
-const whyNot = (hubs, now) => [...new Set(hubs.flatMap(h => Object.keys(failures[h.id]).filter(k => !copyOf(h.id, k, now)).map(k => failures[h.id][k].why)))].join('; ') || 'the last copy is too old to use';
+const whyNot = (hubs, now) => [...new Set(hubs.flatMap(h => Object.keys(failures[h.id]).filter(k => !copyOf(h.id, k, now)).map(k => failures[h.id][k].why)))].join('; ') || 'part of it is missing or too old to use';
 // The last refresh failed, and what's on screen is the copy from before it.
 function oldNote(now) {
   const old = HUBS.map(h => ({ city: h.city, uses: Object.keys(failures[h.id] || {}).filter(k => copyOf(h.id, k, now)).map(k => ({ at: got[h.id][k].at, why: failures[h.id][k].why })) })).filter(o => o.uses.length);
@@ -1013,10 +1052,10 @@ function renderNights({ now, nights, hubs }) {
 }
 function detail(h, nights, now, start) {
   const src = sources(h, now), faaNow = src.faa ? R.faaLines(src.faa, now) : [];
-  return `<div class="about"><a href="https://www.windy.com/?${h.lat},${h.lon},8" target="_blank" rel="noopener">Weather map&nbsp;↗<span class="sr"> of ${h.city}</span></a>${faaNow.length ? `<p>FAA, last checked ${time(faa.at)}: ${esc(faaNow.join('; '))}.</p>` : ''}</div>${nights.map((n, i) => {
+  return `<div class="about"><a href="https://www.windy.com/?${h.lat},${h.lon},8" target="_blank" rel="noopener">Weather map&nbsp;↗<span class="sr"> of ${h.city}</span></a>${faaNow.length ? `<p>FAA${faa.at ? `, last checked ${time(faa.at)}` : ''}: ${esc(faaNow.join('; '))}.</p>` : ''}</div>${nights.map((n, i) => {
     const c = R.shown(h.cells[i], start.cells[i]);
     return `<div><h3>${R.cap(n.name)}: ${n.gap ? `no ${n.gap.day} delivery` : c.risk === 'loading' ? 'checking…' : c.missing === 'range' ? 'no forecast yet' : LABEL[c.risk][0].toLowerCase()}</h3>
-      ${c.heldAtStart ? '<p>Every box starts in Houston, and Houston is on hold. The weather here:</p>' : ''}
+      ${c.fromStart ? `<p>Every box starts in Houston, and ${esc(c.reason)}. The weather here:</p>` : ''}
       ${c.missing === 'forecast' || c.missing === 'warnings' ? `<p>${esc(c.reason)}.</p>` : ''}${c.sky ? `<p>${weatherLine(c, 0)}.</p>` : ''}
       ${c.alerts.map(a => `<p><b>${esc(a.event)}</b> ${esc(R.alertWhen(a, now))} (Central).${R.alertRisk(a.event) ? '' : ' Doesn’t affect the call.'}</p>`).join('')}
       ${c.period ? `<p>Weather Service: ${esc(c.period.text)}</p>` : ''}</div>`;
@@ -1026,9 +1065,9 @@ function detail(h, nights, now, start) {
 function renderFaa(now) {
   if (!faa) { paint($('faa'), faa === false ? 'Couldn’t load the last check. Look at the live page before pickup.' : 'Loading…'); return; }
   const lines = HUBS.map(h => { const e = faa.events.find(x => x.airportId === h.code), notes = e ? R.faaLines(e, now) : []; return notes.length ? `${h.city}: ${notes.join('; ')}.` : ''; }).filter(Boolean);
-  const age = now - faa.at, hours = Math.round(age / (60 * MIN)), old = !(age < FAA_OLD_MS);
-  const ago = !Number.isFinite(age) ? 'We can’t tell how old that is' : hours < 48 ? `That is ${hours} hours old` : `That is ${Math.round(hours / 24)} days old`;
-  paint($('faa'), (lines.length ? `<b>${esc(lines.join(' '))}</b> Last check ${time(faa.at)}.` : `None at the last check${Number.isFinite(age) ? ', ' + time(faa.at) : ''}.`) + (old ? ` <b>${ago}</b>, so look at the live page before pickup.` : ''));
+  const age = now - faa.at, hours = Math.round(age / (60 * MIN));
+  const ago = !faa.at ? 'We can’t tell how old that is' : hours < 48 ? `That is ${hours} hours old` : `That is ${Math.round(hours / 24)} days old`;
+  paint($('faa'), (lines.length ? `<b>${esc(lines.join(' '))}</b>${faa.at ? ` Last check ${time(faa.at)}.` : ''}` : `None at the last check${faa.at ? ', ' + time(faa.at) : ''}.`) + (age < FAA_OLD_MS ? '' : ` <b>${ago}</b>, so look at the live page before pickup.`));
 }
 
 // ---- messages to copy ------------------------------------------------------------------------
@@ -1060,10 +1099,17 @@ async function copyText(id) {
 const ZIP_KEY = 'last-destination-zip', DAY = 24 * 60 * MIN;
 // the weather at one door isn't a go-ahead to ship: that also takes the airports
 const THERE = { low: 'No weather delays', borderline: 'Delays unlikely', medium: 'Delays possible', high: 'Severe weather', unknown: 'Not checked' };
+let zipBusy = false, zipDay = '';   // the day the answer on screen was worked out for
+const dayKey = (now) => R.dayDate(R.homeToday(now));
+function clearOldZip(now) {
+  if (!zipDay || zipDay === dayKey(now)) return;
+  zipDay = ''; $('zip-result').innerHTML = '';   // its "today" and "tomorrow" are over: check again
+}
 async function checkZip() {
   const zip = $('dest-zip').value.trim(), out = $('zip-result'), say = (s, bad) => { out.innerHTML = `<p${bad ? ' class="err"' : ''} style="margin-top:10px;">${esc(s)}</p>`; };
+  if (zipBusy) return;
   if (!/^\d{5}$/.test(zip)) { say('Enter a 5-digit ZIP.', true); return; }
-  $('zip-btn').disabled = true; say('Checking…');
+  zipBusy = true; $('zip-btn').setAttribute('aria-disabled', 'true'); say('Checking…');
   try {
     const g = await get(`https://api.openweathermap.org/geo/1.0/zip?zip=${zip},US&appid=${WEATHER_API_KEY}`, OWM), p = { lat: g.lat, lon: g.lon };
     const [owm, alerts] = await Promise.all([getReadings(p), getAlerts(p).catch(() => null)]);
@@ -1077,12 +1123,13 @@ async function checkZip() {
         <div class="v">${c.missing === 'range' ? 'No forecast yet' : icon(c.risk) + THERE[c.risk]}</div>
         <p>${c.missing === 'range' ? '' : `${c.missing ? esc(c.reason) + '. ' : ''}${weatherLine(c, 15)}.`}${c.alerts.map(a => ` <b>${esc(a.event)}</b> ${esc(R.alertWhen(a, now))} (Central).`).join('')}${day === arrives && c.risk === 'high' ? ` <b>Don’t ship to this ZIP ${next.name}.</b>` : ''}</p></li>`;
     });
-    out.innerHTML = `<div class="days"><b>${esc(g.name || zip)} ${zip}</b><ul>${rows.join('')}</ul></div>`;
+    out.innerHTML = `<div class="days"><b>${esc(g.name || zip)} ${zip}</b> <span class="small">checked ${time(now)}</span><ul>${rows.join('')}</ul></div>`;
+    zipDay = dayKey(now);
     try { localStorage.setItem(ZIP_KEY, zip); } catch (e) {}
   } catch (e) {
     console.error('ZIP check', e);
     say(e.status === 404 ? 'We can’t find that ZIP. Check the digits.' : `Couldn’t check it: ${e.why || 'something went wrong'}. Try again in a minute.`, true);
-  } finally { $('zip-btn').disabled = false; }
+  } finally { zipBusy = false; $('zip-btn').setAttribute('aria-disabled', 'false'); }
 }
 
 // ---- other cities ------------------------------------------------------------------------------

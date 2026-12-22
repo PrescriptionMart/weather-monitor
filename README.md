@@ -419,8 +419,9 @@ JS on every page, validates the JSON feeds, and runs the test files.
 `tests/hubs.js` pins the Hub Forecasts call. It cuts the `HubRules` block out of
 `index.html` and runs it as it ships: every threshold, warnings by their real
 hours, ship days around weekends and holidays, what happens when part of the
-data is missing, and 15,552 combinations of weather in which the headline, the
-advice and both messages have to agree.
+data is missing, how old a saved copy may get, and 20,736 combinations of
+weather in which the headline, the table, the advice and both messages have to
+agree.
 
 `tests/decisions.js` locks down the rules a pharmacist acts on, so a failure
 there is not a style nit. It covers freeze handling, solid packs past the
@@ -584,18 +585,30 @@ during those hours, and FAA notices that run into them.
   under 3/4 mile. Severe wording in the written forecast (severe thunderstorms,
   damaging winds, large hail, flash flooding, an ice storm), a warning listed
   in `HOLD_ALERTS`, or a closed airport.
-- **Use caution (medium):** thunderstorms, rain, snow, fog, wind over 22 mph,
-  or visibility under 3/4 mile; rain or snow the written forecast calls likely
-  or certain ("a chance of rain" isn't enough); a watch or advisory listed in
-  `CAUTION_ALERTS`; an FAA ground stop or delay program.
+- **Use caution (medium):** thunderstorms, squalls, rain, snow, fog, wind over
+  22 mph, or visibility under 3/4 mile; rain or snow the written forecast calls
+  likely or certain ("a chance of rain" isn't enough); a watch or advisory
+  listed in `CAUTION_ALERTS`; an FAA ground stop or delay program.
 - **Monitor (borderline):** light rain or snow, wind over 18 mph, or colder than
   22°F.
 - **Clear (low):** everything else. Clouds alone are clear.
 - **Not checked (unknown):** neither forecast loaded, or the warnings didn't and
   everything else looked fine.
 
-**A hold in Houston holds everything**, because every box starts there. A hold at
-another airport holds the boxes that go through it.
+Warnings that were cancelled or replaced can stay on the Weather Service's list
+until they would have ended; those don't count, and neither do tests and drills.
+
+The written forecast covers the whole evening and night in words:
+- It gives one wind for all of it, so next to the 3-hour readings that wind
+  counts only once it is a caution (over 22 mph). Gusts over 35 mph are named;
+  the Weather Service's wind advisories and warnings decide whether they count.
+- Dense or freezing fog is a caution (**Monitor** when it is patchy). Ordinary
+  fog is named and stays clear.
+
+**A hold in Houston holds everything**, because every box starts there. For the
+same reason every box is a caution when Houston is, and no airport is called
+clear while Houston isn't checked. A hold or a caution at another airport covers
+the boxes that go through it, and the card says which airports are still clear.
 
 > Thunderstorms are deliberately **medium**, not high — at MEM/SDF/IND in
 > summer that's most nights, and treating every storm as a hard stop would
