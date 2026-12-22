@@ -13,16 +13,31 @@ Live dashboard: `https://prescriptionmart.github.io/weather-monitor`
 
 The site is three pages (tabs at the top):
 
-**Hub Forecasts (`index.html`)**
-- Next 3 sort windows at our **Houston (IAH) origin** — where every package
-  leaves from — plus the carrier hubs: **FedEx Memphis (MEM)**, **UPS Louisville
-  (SDF)**, and **UPS Indianapolis (IND)** — each evaluated in its own local time.
-- A combined recommendation ("hold next-day air", "ship with caution", etc.)
-  plus one-click **email** and **team-message** drafts.
-- **Live FAA delays** (ground stops / ground delay programs) at IAH and the three hubs.
-- **Delivery destination check** — enter a ZIP to see weather where the package lands over the next two days (a clear hub doesn't help if the destination is socked in).
-- Regional watch zones (ORD, DFW, ATL, DEN, LAX, JFK) for situational awareness.
-- Links out to FedEx/UPS service alerts and the FAA National Status board.
+**Hub Forecasts (`index.html`)**: is it safe to send next-day air tonight?
+- **One answer**, with the dates spelled out ("Ships Tuesday, Dec 22 →
+  Delivered Wednesday, Dec 23"): clear to ship, ship with monitoring, ship with
+  caution, hold (everything, or only the boxes through one airport, with the
+  next good night), no delivery that day, or "Can't clear tonight yet" when part
+  of the forecast didn't load. **Team message** and **Alert email** open drafts
+  that say the same thing as the headline.
+- **Each airport, night by night:** the next 3 nights with a pickup at
+  **Houston (IAH)**, where every box starts, and the carrier hubs **FedEx
+  Memphis (MEM)**, **UPS Louisville (SDF)** and **FedEx Indianapolis (IND)**,
+  each for 10pm–4am on its own clock. *Details* shows the readings, the
+  warnings and the written forecast. A later night that is already a hold gets
+  a heads-up under the headline.
+- **Ship days** come from `winter-core.js`, as on Winter Pack: Friday is for
+  Saturday-delivery boxes, there are no weekend nights, and the night before a
+  carrier holiday says when the box would really arrive.
+- **Nothing unchecked is called clear.** An airport whose forecast or storm
+  warnings didn't load reads **Not checked**, and there is no message to copy
+  until it loads. After a failed refresh the last good copy stands in, with its
+  time: forecasts for 3 hours, warnings for 1.
+- **Other checks before pickup:** the weather at a delivery ZIP, FAA delays and
+  closures at the four airports (with the time of the last check), the
+  carriers' own notices, tropical storms, and six more cities for information.
+- An open page updates itself every 15 minutes. These rules are pinned by
+  `tests/hubs.js`.
 
 Both pages are a **PWA** — open the site on a phone and "Add to Home Screen" for an app-like, installable shortcut that still shows the last-loaded data when offline.
 
@@ -399,7 +414,13 @@ Both pages are a **PWA** — open the site on a phone and "Add to Home Screen" f
 
 ### Tests
 `.claude/hooks/check.sh` is the repo's lint and test run: it parses the inline
-JS on every page, validates the JSON feeds, and runs `tests/decisions.js`.
+JS on every page, validates the JSON feeds, and runs the test files.
+
+`tests/hubs.js` pins the Hub Forecasts call. It cuts the `HubRules` block out of
+`index.html` and runs it as it ships: every threshold, warnings by their real
+hours, ship days around weekends and holidays, what happens when part of the
+data is missing, and 15,552 combinations of weather in which the headline, the
+advice and both messages have to agree.
 
 `tests/decisions.js` locks down the rules a pharmacist acts on, so a failure
 there is not a style nit. It covers freeze handling, solid packs past the
@@ -464,9 +485,10 @@ ceiling), `allowanceHours`, `cumulative`, `returnToFridge`, `noExcursion`,
 ### Design system
 All four pages share one token block (copied into each page's `<style>`, since
 there is no build step): **Inter** throughout, a teal brand accent, **one coral
-CTA per page** (`.btn-cta` — refresh on Hub Forecasts, copy pack-out note on the
-map, check the temperature on Excursion Check) with dark-filled `.btn-primary`
-for everything else, gold reserved for advisories. The header and day banner form
+CTA per page** (`.btn-cta` — copy pack-out note on the map, check the
+temperature on Excursion Check; none on Hub Forecasts, where colour is kept for
+the verdicts) with dark-filled `.btn-primary` for everything else, gold reserved
+for advisories. The header and day banner form
 one full-bleed dark panel with a 48px rounded bottom; nav is pill-shaped; cards
 are 32px-radius hairline surfaces with **no drop shadows** (elevation comes from
 surface contrast). Header, tabs and content share one 1200px grid via a
@@ -544,25 +566,36 @@ from pixel maps in the file, so no image assets ship.
 | OpenWeatherMap 5-day/3-hour forecast | Hub night-window conditions | Free API key (in `index.html`) |
 | OpenWeatherMap geocoding | Delivery-ZIP → coordinates | same key |
 | National Weather Service (api.weather.gov) | Active alerts + plain-language forecast + winter map + observation history (Excursion Check) | None |
-| FAA NAS Status (nasstatus.faa.gov) | Ground stops / ground delay programs | None (proxied via Action) |
+| FAA NAS Status (nasstatus.faa.gov) | Airport closures, ground stops and delays | None (proxied via Action) |
 | NHC (nhc.noaa.gov) | Active tropical storms + 7-day formation chances | None (proxied via Action) |
 
 The NWS API blocks no one but the FAA endpoint blocks browser CORS, so a
 GitHub Action fetches it server-side (see below).
 
 ### Risk thresholds (hub forecasts)
-The dashboard takes the **highest** risk across OpenWeatherMap, the NWS
-plain-language forecast, and (for tonight only) active NWS alerts.
+For each airport and night, `HubRules` in `index.html` takes the **worst** of
+OpenWeatherMap's 3-hour readings between 10pm and 4am, the National Weather
+Service's written forecast for that night, its warnings that are in effect
+during those hours, and FAA notices that run into them.
 
-- **Do not ship (high):** tornado / hurricane / blizzard / ice / freezing /
-  sleet, heavy rain or snow, sustained wind > 35 mph, visibility < 0.25 mi, or
-  cold-precip below 15°F. NWS severe wording (severe thunderstorm, damaging
-  winds, large hail, flash flood, ice storm, etc.) or a matching active warning
-  also forces high.
-- **Use caution (medium):** plain thunderstorms, rain/snow/fog, wind > 22 mph,
-  visibility < 0.75 mi, or a watch-level NWS alert.
-- **Monitor (borderline):** light precip, breezy, or just cold-but-clear.
-- **Clear (low):** everything else.
+- **Do not ship (high):** tornado, hurricane, blizzard, freezing rain, sleet,
+  heavy rain or snow, wind over 35 mph, visibility under 1/4 mile, rain or snow
+  below 15°F, or rain, snow or fog together with wind over 22 mph and visibility
+  under 3/4 mile. Severe wording in the written forecast (severe thunderstorms,
+  damaging winds, large hail, flash flooding, an ice storm), a warning listed
+  in `HOLD_ALERTS`, or a closed airport.
+- **Use caution (medium):** thunderstorms, rain, snow, fog, wind over 22 mph,
+  or visibility under 3/4 mile; rain or snow the written forecast calls likely
+  or certain ("a chance of rain" isn't enough); a watch or advisory listed in
+  `CAUTION_ALERTS`; an FAA ground stop or delay program.
+- **Monitor (borderline):** light rain or snow, wind over 18 mph, or colder than
+  22°F.
+- **Clear (low):** everything else. Clouds alone are clear.
+- **Not checked (unknown):** neither forecast loaded, or the warnings didn't and
+  everything else looked fine.
+
+**A hold in Houston holds everything**, because every box starts there. A hold at
+another airport holds the boxes that go through it.
 
 > Thunderstorms are deliberately **medium**, not high — at MEM/SDF/IND in
 > summer that's most nights, and treating every storm as a hard stop would
@@ -576,10 +609,12 @@ plain-language forecast, and (for tonight only) active NWS alerts.
 GitHub Actions keeps data fresh and deploys the site; GitHub Pages serves the
 static files from `main`.
 
-**`faa-refresh.yml`** — every 10 minutes, fetches FAA airport events, slims the
-payload down to the few fields the dashboard renders (only airports with an
-active ground stop / ground delay / departure delay), and commits
-`data/faa-events.json` + a `data/faa-events.timestamp` sidecar when it changes.
+**`faa-refresh.yml`** — scheduled every 10 minutes, though GitHub really runs it
+every few hours. Fetches FAA airport events, keeps the few fields the page shows
+(only airports with a closure, a ground stop or a delay), and commits
+`data/faa-events.json` with `data/faa-events.timestamp`, the time of the check,
+when something changed or the saved check is about an hour old. The page shows
+that time, and points to the FAA's live page once it is over 90 minutes old.
 
 **`nhc-refresh.yml`** — every 6 hours, fetches the National Hurricane Center's
 active-storm list and Tropical Weather Outlook, slims them to what the dashboard
@@ -591,8 +626,8 @@ Pages so changes go live automatically.
 
 > **Email automation was removed.** A daily reminder and a proactive
 > weather-alert workflow used to send email via the Gmail API; both were turned
-> off. The dashboard's on-screen **Generate alert email** and **Generate team
-> message** buttons still work — they produce copy-paste drafts, they don't send.
+> off. The **Alert email** and **Team message** buttons on Hub Forecasts still
+> work — they open copy-paste drafts, they don't send.
 
 ---
 
@@ -607,8 +642,9 @@ Create a free key at openweathermap.org and set it in `index.html`:
 ```js
 const WEATHER_API_KEY = 'your-key-here';
 ```
-A new key can take up to an hour to activate. Until a key is set, the dashboard
-runs in demo mode.
+A new key can take up to an hour to activate. Without a working key the airports
+run on the National Weather Service alone (the page says so), and the
+delivery-ZIP check doesn't work.
 
 > Note: because the dashboard is fully client-side, this key is visible in the
 > page source. Use a free-tier key dedicated to this dashboard so it can be
@@ -618,31 +654,31 @@ runs in demo mode.
 
 ## Common edits
 
-- **Add/remove a hub or region:** edit the `LOCATIONS` array in `index.html`
-  (set `hub: true` for a primary hub card). Add the airport code to
-  `HUB_AIRPORTS`/`HUB_NAMES` to show its FAA delays too.
-- **Tune risk thresholds:** see `assessRisk()` and the NWS phrase/event lists
-  in `index.html`.
+- **Add/remove an airport or city:** edit `HUBS` (part of the call; `code` is the
+  airport's FAA id) or `OTHER_CITIES` (for information only) in `index.html`.
+- **Tune risk thresholds:** see `readingReasons()`, `writtenReasons()` and the
+  `HOLD_ALERTS` / `CAUTION_ALERTS` lists in the `HubRules` block of
+  `index.html`, then run `node tests/hubs.js`.
+- **Carrier holidays:** `NO_SERVICE_DATES` in `winter-core.js`, once a year.
 
 ## Troubleshooting
-The dashboard now names the failure instead of guessing. A yellow/red bar at the
-top of Hub Forecasts appears whenever the load was not complete and fresh:
+Hub Forecasts names what failed instead of guessing:
 
-| What the bar says | What it means | What to do |
+| What the page says | What it means | What to do |
 |---|---|---|
-| key was rejected (401) | Key is new, mistyped, or deactivated | Check the key on openweathermap.org; a new key takes up to an hour |
-| rate-limited (429) | Over the free tier's 60 calls/min | Wait a minute; the key is public in the page, so consider rotating it |
-| outage (5xx) | OpenWeatherMap or NWS is down | Wait it out; the page retries 3x with backoff automatically |
-| no network response | Offline, DNS, or a blocked network | Check connectivity |
-| NWS alerts/forecast unavailable | Cards show OpenWeatherMap only | **Severe-weather warnings are not reflected** — check NWS directly before shipping |
-| Showing the last good load from HH:MM | The refresh failed entirely | Data is stale; the reason is stated alongside |
+| Can't clear tonight yet | A forecast or the storm warnings didn't load for an airport; the reason is underneath | Refresh in a minute. If it stays, check weather.gov before shipping |
+| … didn't load for …, so … is used alone | One of the two forecasts is missing; the other one and the warnings still make the call | Nothing urgent; compare with weather.gov if in doubt |
+| This is from 9:00 AM. The last refresh didn't go through | The last good copy is standing in | Press Refresh; look at the reason beside it |
+| the OpenWeatherMap key was rejected | The key is new, mistyped or deactivated | Check it on openweathermap.org; a new key takes up to an hour |
+| too many requests to … | Over the free tier's 60 calls a minute | Wait a minute; the key is public in the page, so consider rotating it |
+| … is having trouble | The service answered with an error | Wait it out |
+| no answer from … / no internet connection | Offline, or a blocked network | Check the connection |
+| Page data didn't load | `winter-core.js` (ship days and holidays) didn't load | Reload the page |
 
-Transient failures (408/429/5xx) are retried three times with exponential
-backoff before anything is reported. A load that partly succeeds renders the
-locations that worked and names the ones that didn't.
+Errors that can pass (408/429/5xx) are tried three times, a request that hangs is
+cut off after 10 seconds, and after a failed load the page tries again every 3
+minutes.
 
-- **Dashboard shows demo data** — the OpenWeatherMap key isn't set (or isn't
-  active yet).
-- **FAA panel says data isn't available** — the `faa-refresh` Action hasn't run
-  yet; trigger it manually from the Actions tab.
+- **Airport delays are hours old** — GitHub is running the `faa-refresh` Action
+  late; start it by hand from the Actions tab.
 - **Pages not loading** — the repo must be public and Pages enabled.

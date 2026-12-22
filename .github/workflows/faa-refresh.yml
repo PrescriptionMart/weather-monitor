@@ -2,7 +2,8 @@ name: Refresh FAA delay data
 
 on:
   schedule:
-    # Every 10 minutes
+    # Every 10 minutes is the wish; GitHub really runs it every few hours. The
+    # page says how old the last check is and links the FAA's live page.
     - cron: '*/10 * * * *'
   workflow_dispatch: # allow manual runs from the Actions tab
 
@@ -26,9 +27,11 @@ jobs:
           # The raw API payload is ~13KB of fields the dashboard never reads
           # (runway configs, per-sequence delay tables, included-facility lists).
           # Slim it to just the fields the UI renders and to only airports that
-          # actually have a ground stop / ground delay / departure delay. This
-          # keeps the committed file tiny and makes each diff a real change
-          # rather than churn, while still validating that we got valid JSON.
+          # actually have a closure, a ground stop or a delay. This keeps the
+          # committed file tiny and makes each diff a real change rather than
+          # churn, while still validating that we got valid JSON. (Left out:
+          # "deicing", which is routine all winter, and "freeForm", closures
+          # that only apply to some private aircraft.)
           python3 - <<'PY'
           import json
           with open('data/faa-events.raw.json') as f:
@@ -39,29 +42,35 @@ jobs:
 
           out = []
           for e in raw:
-              gs = pick(e.get('groundStop'), ['impactingCondition', 'startTime', 'endTime'])
-              gd = pick(e.get('groundDelay'), ['impactingCondition', 'avgDelay', 'maxDelay', 'startTime', 'endTime'])
-              dd = pick(e.get('departureDelay'), ['reason', 'averageDelay', 'trend'])
-              if gs or gd or dd:
-                  out.append({'airportId': e.get('airportId'), 'groundStop': gs, 'groundDelay': gd, 'departureDelay': dd})
+              event = {
+                  'airportClosure': pick(e.get('airportClosure'), ['startTime', 'endTime', 'text']),
+                  'groundStop': pick(e.get('groundStop'), ['impactingCondition', 'startTime', 'endTime']),
+                  'groundDelay': pick(e.get('groundDelay'), ['impactingCondition', 'avgDelay', 'maxDelay', 'startTime', 'endTime']),
+                  'arrivalDelay': pick(e.get('arrivalDelay'), ['reason', 'averageDelay', 'trend']),
+                  'departureDelay': pick(e.get('departureDelay'), ['reason', 'averageDelay', 'trend']),
+              }
+              if any(event.values()):
+                  out.append({'airportId': e.get('airportId'), **event})
 
           with open('data/faa-events.json', 'w') as f:
               json.dump(out, f, separators=(',', ':'), sort_keys=True)
           PY
           rm -f data/faa-events.raw.json
 
-      - name: Commit if changed
+      - name: Commit if there is something to say
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/faa-events.json
-          # Only commit (and bump the timestamp) when the delay data actually
-          # changed. The timestamp used to be rewritten every run, which forced
-          # a commit every 10 minutes even when nothing happened; keying the
-          # decision off the events file means the history records only real
-          # changes in ground stops / delays.
-          if git diff --cached --quiet -- data/faa-events.json; then
-            echo "No FAA data change — skipping commit"
+          # The timestamp is when the FAA was last checked, and the page shows
+          # it: "none" from this morning says little about tonight. So commit
+          # when the delays changed, or when the saved check is about an hour
+          # old. Not on every run, which would be a commit every 10 minutes
+          # with nothing new in it.
+          last=$(date -u -d "$(cat data/faa-events.timestamp || echo 1970-01-01)" +%s || echo 0)
+          age=$(( $(date -u +%s) - last ))
+          if git diff --cached --quiet -- data/faa-events.json && [ "$age" -lt 3300 ]; then
+            echo "No FAA data change, and the saved check is $(( age / 60 )) minutes old — skipping commit"
           else
             date -u +"%Y-%m-%dT%H:%M:%SZ" > data/faa-events.timestamp
             git add data/faa-events.timestamp

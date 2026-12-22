@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Overnight Shipping Weather Risk — Prescription Mart</title>
+  <title>Hub Forecasts — Prescription Mart</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#1B4F8A" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -14,1750 +14,1142 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://api.weather.gov" crossorigin />
+  <link rel="preconnect" href="https://api.openweathermap.org" crossorigin />
   <link rel="stylesheet" href="retro.css" />
   <style>
-    /* ---- design tokens ------------------------------------------------ */
-    /* ---- design tokens -------------------------------------------------
-       Palette: Surfshark-derived. Teal = identity, coral = the one primary
-       action per view, gold = advisory/urgency. Neutrals carry the rest.
-       No drop shadows: elevation comes from surface contrast + hairlines. */
+    /* ---- design tokens (shared palette with the other pages) ------------- */
     :root {
-      /* brand */
-      --teal: #1ebfbf;        /* mark, icons, accents on dark */
-      --coral: #fa3556;       /* primary action, highest severity */
-      --coral-deep: #d81f3f;
-      --gold: #ffc200;        /* advisory / urgency strips */
-      --ink: #16191c;
-      --abyss: #1e2327;
-
+      --teal: #1ebfbf; --coral-deep: #d81f3f;
       --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-
-      --bg: #f9f9f9;
-      --surface: #ffffff;
-      --surface-2: #f1f3f3;
-      --inset: #e8f7f8;
-      --border: #dadadd;
-      --border-2: #e9e9ec;
-      --text: #16191c;
-      --text-muted: #5b6065;
-      --text-faint: #767c81;
-      --brand: #0b6e6e;       /* teal dark enough for text/links */
-      --brand-strong: #095a5a;
-      --header-bg: #16191c;
-      --header-fg: #ffffff;
-      --header-sub: rgba(255,255,255,.72);
-      --on-accent: #ffffff;
-      --shadow: none;
-      --radius: 12px;         /* buttons, inputs */
-      --radius-lg: 32px;      /* cards */
-      --radius-panel: 48px;   /* the dark hero panel */
-      --radius-pill: 96px;
-      /* risk palette, retuned onto coral / gold / teal-green */
-      --high-bg: #ffe9ed; --high-fg: #b3122f; --high-bd: #f9aab7; --high-dot: #fa3556;
-      --med-bg: #fff4d6;  --med-fg: #8a5d00;  --med-bd: #ffd766;  --med-dot: #ffc200;
-      --bl-bg: #fffbe8;   --bl-fg: #7d6a1f;   --bl-bd: #e8d894;   --bl-dot: #e3c84d;
-      --low-bg: #e4f6ef;  --low-fg: #0d6b4f;  --low-bd: #9ad9c2;  --low-dot: #18a97b;
-      --info-bg: #e8f7f8; --info-fg: #0b6e6e; --info-bd: #a5e0e0;
-      /* winter map fills */
-      --map-standard: #d7f0e4; --map-pack: #ffd3dc; --map-severe: #fa3556; --map-exception: #ffeeb8;
-      --map-dot-pack: #d81f3f; --map-dot-severe: #7d0f22; --map-dot-pocket: #c88a00;
+      --bg: #f9f9f9; --surface: #ffffff; --surface-2: #f1f3f3;
+      --border: #dadadd; --border-2: #e9e9ec;
+      --text: #16191c; --text-muted: #5b6065; --text-faint: #666c71;
+      --brand: #0b6e6e;
+      --header-bg: #16191c; --header-fg: #ffffff; --header-sub: rgba(255,255,255,.72);
+      --radius: 12px; --radius-lg: 32px; --radius-panel: 48px; --radius-pill: 96px;
+      --high-bg: #ffe9ed; --high-fg: #b3122f; --high-bd: #f9aab7;
+      --med-bg: #fff4d6;  --med-fg: #8a5d00;  --med-bd: #ffd766;
+      --low-bg: #e4f6ef;  --low-fg: #0d6b4f;  --low-bd: #9ad9c2;
     }
-    /* dark theme: follow system unless the user forces light; explicit toggle wins */
     @media (prefers-color-scheme: dark) {
       :root:not([data-theme="light"]) {
-        --bg: #121517; --surface: #1e2327; --surface-2: #262c31; --inset: #16282a;
+        --bg: #121517; --surface: #1e2327; --surface-2: #262c31;
         --border: #333a40; --border-2: #2a3136;
-        --text: #eceef0; --text-muted: #a8aeb4; --text-faint: #8d949a;
-        --brand: #2fd4d4; --brand-strong: #5fe0e0;
-        --header-bg: #0c0e10; --header-fg: #ffffff; --header-sub: rgba(255,255,255,.66);
-        --high-bg: #3d1620; --high-fg: #ff9dac; --high-bd: #6e2734; --high-dot: #fa3556;
-        --med-bg: #382c12;  --med-fg: #ffd070;  --med-bd: #6b5420; --med-dot: #ffc200;
-        --bl-bg: #32301a;   --bl-fg: #e5d38a;   --bl-bd: #5d5527;  --bl-dot: #e3c84d;
-        --low-bg: #10302a;  --low-fg: #7fd9b8;  --low-bd: #245349; --low-dot: #18a97b;
-        --info-bg: #10292b; --info-fg: #7fdcdc; --info-bd: #27545a;
-        --map-standard: #1b4438; --map-pack: #5a1f2b; --map-severe: #c9203f; --map-exception: #4a3c14;
-        --map-dot-pack: #fa3556; --map-dot-severe: #ff8fa1; --map-dot-pocket: #ffc200;
+        --text: #eceef0; --text-muted: #a8aeb4; --text-faint: #959ca2;
+        --brand: #2fd4d4;
+        --header-bg: #0c0e10; --header-sub: rgba(255,255,255,.66);
+        --high-bg: #3d1620; --high-fg: #ff9dac; --high-bd: #6e2734;
+        --med-bg: #382c12;  --med-fg: #ffd070;  --med-bd: #6b5420;
+        --low-bg: #10302a;  --low-fg: #7fd9b8;  --low-bd: #245349;
       }
     }
     :root[data-theme="dark"] {
-      --bg: #121517; --surface: #1e2327; --surface-2: #262c31; --inset: #16282a;
+      --bg: #121517; --surface: #1e2327; --surface-2: #262c31;
       --border: #333a40; --border-2: #2a3136;
-      --text: #eceef0; --text-muted: #a8aeb4; --text-faint: #8d949a;
-      --brand: #2fd4d4; --brand-strong: #5fe0e0;
-      --header-bg: #0c0e10; --header-fg: #ffffff; --header-sub: rgba(255,255,255,.66);
-      --high-bg: #3d1620; --high-fg: #ff9dac; --high-bd: #6e2734; --high-dot: #fa3556;
-      --med-bg: #382c12;  --med-fg: #ffd070;  --med-bd: #6b5420; --med-dot: #ffc200;
-      --bl-bg: #32301a;   --bl-fg: #e5d38a;   --bl-bd: #5d5527;  --bl-dot: #e3c84d;
-      --low-bg: #10302a;  --low-fg: #7fd9b8;  --low-bd: #245349; --low-dot: #18a97b;
-      --info-bg: #10292b; --info-fg: #7fdcdc; --info-bd: #27545a;
-      --map-standard: #1b4438; --map-pack: #5a1f2b; --map-severe: #c9203f; --map-exception: #4a3c14;
-      --map-dot-pack: #fa3556; --map-dot-severe: #ff8fa1; --map-dot-pocket: #ffc200;
+      --text: #eceef0; --text-muted: #a8aeb4; --text-faint: #959ca2;
+      --brand: #2fd4d4;
+      --header-bg: #0c0e10; --header-sub: rgba(255,255,255,.66);
+      --high-bg: #3d1620; --high-fg: #ff9dac; --high-bd: #6e2734;
+      --med-bg: #382c12;  --med-fg: #ffd070;  --med-bd: #6b5420;
+      --low-bg: #10302a;  --low-fg: #7fd9b8;  --low-bd: #245349;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; transition: background .2s, color .2s; }
+    [hidden] { display: none !important; }
+    :root { --page-max: 1200px; --gutter: 32px; }
+    body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; font-size: 16px; line-height: 1.45; background: var(--bg); color: var(--text);
+      min-height: 100vh; -webkit-font-smoothing: antialiased; }
+    a { color: var(--brand); }
+    h1, h2, h3 { font-size: inherit; line-height: inherit; }
+    .nb { white-space: nowrap; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :is(a, button, input):focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 
-    .header { background: var(--header-bg); color: var(--header-fg); padding: 1.1rem 2rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-    .header .h1 { font-size: 18px; font-weight: 600; letter-spacing: -.01em; }
-    .header .sub { font-size: 13px; opacity: 0.78; margin-top: 2px; }
-    .header-right { display: flex; align-items: center; gap: 14px; }
-    .header .updated { font-size: 12px; opacity: 0.72; }
-    .theme-toggle { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22); color: var(--header-fg); width: 34px; height: 34px; border-radius: 8px; cursor: pointer; font-size: 15px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+    .header { background: var(--header-bg); color: var(--header-fg); display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+      padding: 22px 32px 26px; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
+    .header .h1 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; display: flex; align-items: center; gap: 10px; }
+    .header .h1::before { content: ''; width: 20px; height: 20px; border-radius: 7px; background: var(--teal); flex: none; }
+    .header .sub { font-size: 14px; line-height: 1.5; color: var(--header-sub); margin-top: 6px; }
+    .header-right { display: flex; align-items: center; gap: 12px; }
+    .header .updated { font-size: 14px; color: var(--header-sub); }
+    .header :focus-visible { outline-color: var(--teal); }
+    .linkbtn { background: none; border: 0; color: var(--header-fg); font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px 2px; }
+    .linkbtn:disabled { opacity: .6; cursor: default; }
+    .theme-toggle { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); color: var(--header-fg); width: 38px; height: 38px; border-radius: var(--radius-pill);
+      cursor: pointer; font-size: 15px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
     .theme-toggle:hover { background: rgba(255,255,255,.2); }
 
-    .today-banner { background: var(--surface); border-bottom: 1px solid var(--border); padding: 1.25rem 2rem; text-align: center; }
-    .today-day { font-size: 32px; font-weight: 650; color: var(--brand); line-height: 1.1; letter-spacing: -.02em; }
-    .today-date { font-size: 15px; color: var(--text-muted); margin-top: 3px; }
-
-    .tabs { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 2rem; }
-    .tabs-inner { max-width: 1100px; margin: 0 auto; display: flex; gap: 4px; }
-    .tab { padding: 13px 18px; font-size: 14px; font-weight: 500; color: var(--text-muted); border-bottom: 3px solid transparent; text-decoration: none; }
-    .tab:hover { color: var(--text); }
-    .tab.active { color: var(--brand); border-bottom-color: var(--brand); }
-
-    .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
-
-    .alert-bar { background: var(--high-bg); border: 1px solid var(--high-bd); border-radius: var(--radius); padding: 12px 16px; font-size: 14px; color: var(--high-fg); display: flex; align-items: center; gap: 10px; margin-bottom: 1.25rem; }
-    .alert-bar.warning { background: var(--med-bg); border-color: var(--med-bd); color: var(--med-fg); }
-
-    /* ---- answer-first hero ------------------------------------------- */
-    .hero { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius-lg); padding: 1.4rem 1.5rem; margin-bottom: 1.5rem; box-shadow: var(--shadow); border-left: 5px solid var(--border); }
-    .hero-eyebrow { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-faint); margin-bottom: 7px; }
-    .hero.status-high     { background: var(--high-bg); border-color: var(--high-bd); border-left-color: var(--high-dot); }
-    .hero.status-medium   { background: var(--med-bg);  border-color: var(--med-bd);  border-left-color: var(--med-dot); }
-    .hero.status-borderline { background: var(--bl-bg); border-color: var(--bl-bd);   border-left-color: var(--bl-dot); }
-    .hero.status-low      { background: var(--low-bg);  border-color: var(--low-bd);  border-left-color: var(--low-dot); }
-    .hero.status-high .hero-eyebrow { color: var(--high-fg); }
-    .hero.status-medium .hero-eyebrow { color: var(--med-fg); }
-    .hero.status-borderline .hero-eyebrow { color: var(--bl-fg); }
-    .hero.status-low .hero-eyebrow { color: var(--low-fg); }
-    .rec-action { font-size: 23px; font-weight: 650; margin-bottom: 10px; line-height: 1.2; letter-spacing: -.01em; }
-    .hero.status-high .rec-action { color: var(--high-fg); }
-    .hero.status-medium .rec-action { color: var(--med-fg); }
-    .hero.status-borderline .rec-action { color: var(--bl-fg); }
-    .hero.status-low .rec-action { color: var(--low-fg); }
-    .rec-text { font-size: 13.5px; line-height: 1.65; color: var(--text); }
-    .rec-text > div { margin-bottom: 6px; }
-
-    .hub-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-bottom: 1.5rem; }
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; box-shadow: var(--shadow); }
-    .card--muted { background: var(--surface-2); box-shadow: none; }
-    /* status-flooded cards (used by the NHC tropical card, mirrors the hero) */
-    .card.status-low { background: var(--low-bg); border-color: var(--low-bd); }
-    .card.status-medium { background: var(--med-bg); border-color: var(--med-bd); }
-    .card.status-high { background: var(--high-bg); border-color: var(--high-bd); }
-    .card-title { font-size: 15px; font-weight: 600; color: var(--text); }
-    .card-sub { font-size: 12px; color: var(--text-faint); margin-top: 2px; }
-
-    .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 4px 12px; border-radius: 6px; white-space: nowrap; }
-    .badge-high { background: var(--high-bg); color: var(--high-fg); border: 1px solid var(--high-bd); }
-    .badge-medium { background: var(--med-bg); color: var(--med-fg); border: 1px solid var(--med-bd); }
-    .badge-borderline { background: var(--bl-bg); color: var(--bl-fg); border: 1px solid var(--bl-bd); }
-    .badge-low { background: var(--low-bg); color: var(--low-fg); border: 1px solid var(--low-bd); }
-    .badge-loading { background: var(--inset); color: var(--text-faint); border: 1px solid var(--border); }
-
-    .night-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border-2); gap: 8px; }
-    .night-row:last-child { border-bottom: none; }
-    .night-label { font-size: 13px; color: var(--text); min-width: 100px; }
-    .night-label .date { color: var(--text-faint); font-size: 12px; margin-left: 4px; }
-    .night-desc { font-size: 12px; color: var(--text-muted); text-transform: capitalize; flex: 1; text-align: right; margin-right: 10px; }
-
-    .section-label { font-size: 11px; font-weight: 600; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 12px; }
-
-    .region-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border-2); font-size: 13px; }
-    .region-row:last-child { border-bottom: none; }
-    .region-left { display: flex; align-items: center; gap: 10px; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
-    .dot-high { background: var(--high-dot); }
-    .dot-medium { background: var(--med-dot); }
-    .dot-borderline { background: var(--bl-dot); }
-    .dot-low { background: var(--low-dot); }
-    .region-name { color: var(--text); font-weight: 500; }
-    .region-sub { color: var(--text-faint); margin-left: 4px; }
-    .region-desc { color: var(--text-muted); font-size: 12px; text-transform: capitalize; }
-
-    .actions { display: flex; gap: 10px; margin-bottom: 1.25rem; flex-wrap: wrap; }
-    .btn { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 9px 16px; font-size: 13px; cursor: pointer; color: var(--text); display: inline-flex; align-items: center; gap: 6px; }
-    .btn:hover { background: var(--surface-2); }
-    .btn-primary { background: var(--brand); color: var(--on-accent); border-color: var(--brand); }
-    .btn-primary:hover { background: var(--brand-strong); }
-
-    .status-msg { font-size: 13px; padding: 10px 14px; border-radius: 8px; margin-top: 12px; display: none; }
-    .status-ok { background: var(--low-bg); color: var(--low-fg); border: 1px solid var(--low-bd); }
-    .status-err { background: var(--high-bg); color: var(--high-fg); border: 1px solid var(--high-bd); }
-    .status-info { background: var(--info-bg); color: var(--info-fg); border: 1px solid var(--info-bd); }
-
-    .muted-link { color: var(--brand); }
-    input, textarea { background: var(--surface); color: var(--text); border-color: var(--border); }
-
-    @media (max-width: 900px) { .hub-grid { grid-template-columns: 1fr; } }
-    @media (max-width: 600px) {
-      .header { flex-direction: column; align-items: flex-start; gap: 6px; padding: 1rem 1.1rem; }
-      .header-right { width: 100%; justify-content: space-between; }
-      .today-banner { padding: 1rem 1.1rem; }
-      .today-day { font-size: 27px; }
-      .tabs { padding: 0 1.1rem; }
-      .container { padding: 1.1rem; }
-      .rec-action { font-size: 20px; }
-      .card { padding: 1.1rem; }
-      /* FAA hub grid (built inline by JS) stacks on phones */
-      #faa-delays-list > div { grid-template-columns: 1fr !important; }
-    }
-
-    /* ---- component layer ------------------------------------------------
-       Inter throughout, dark rounded hero panel, pill nav, 32px cards with
-       hairline borders and no shadow, 12px buttons with a single coral CTA. */
-    body { font-family: var(--font-sans); font-feature-settings: "cv11", "ss01"; }
-
-    /* header + day banner read as one full-bleed dark panel */
-    .header { padding: 22px 32px 14px; align-items: flex-start; }
-    .header .h1 { font-size: 22px; font-weight: 700; letter-spacing: -.02em; display: flex; align-items: center; gap: 10px; }
-    .header .h1::before { content: ''; width: 20px; height: 20px; border-radius: 7px; background: var(--teal); flex: none; }
-    .header .sub { font-size: 14px; line-height: 1.5; color: var(--header-sub); opacity: 1; margin-top: 6px; max-width: 64ch; }
-    .header .updated { font-size: 13px; color: var(--header-sub); opacity: 1; }
-    .header-right { gap: 12px; }
-    .header--solo { border-radius: 0 0 var(--radius-panel) var(--radius-panel); padding-bottom: 26px; }
-    .theme-toggle { width: 38px; height: 38px; border-radius: var(--radius-pill); background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.18); }
-
-    .today-banner { background: var(--header-bg); border-bottom: none; text-align: left;
-      padding: 2px 32px 26px; border-radius: 0 0 var(--radius-panel) var(--radius-panel); }
-    .today-day { font-size: 44px; font-weight: 700; letter-spacing: -1.2px; line-height: 1.07; color: var(--teal); }
-    .today-date { font-size: 16px; color: var(--header-sub); margin-top: 2px; }
-
-    /* pill navigation on the canvas */
-    .tabs { background: transparent; border-bottom: 1px solid var(--border); padding: 0 32px; }
-    .tabs-inner { gap: 8px; padding: 12px 0; }
-    .tab { border-bottom: none; border-radius: var(--radius-pill); padding: 9px 18px; font-size: 15px; font-weight: 600; }
+    .tabs { border-bottom: 1px solid var(--border); }
+    .tabs-inner { display: flex; gap: 8px; padding: 12px 0; }
+    .tab { border-radius: var(--radius-pill); padding: 9px 18px; font-size: 15px; font-weight: 600; color: var(--text-muted); text-decoration: none; white-space: nowrap; }
     .tab:hover { background: var(--surface-2); color: var(--text); }
     .tab.active { background: var(--text); color: var(--bg); }
+    /* the dark panel is full-bleed, but its content lines up with the tabs and cards below */
+    .header, .tabs { padding-left: max(var(--gutter), calc((100% - var(--page-max)) / 2 + var(--gutter))); padding-right: max(var(--gutter), calc((100% - var(--page-max)) / 2 + var(--gutter))); }
+    .container { max-width: var(--page-max); margin: 0 auto; padding: var(--gutter); }
 
-    /* one 1200px grid: the dark panel is full-bleed but its content lines up
-       with the tabs and the cards below it at every viewport width */
-    :root { --page-max: 1200px; --gutter: 32px; }
-    .header, .today-banner, .tabs { padding-left: max(var(--gutter), calc((100% - var(--page-max)) / 2 + var(--gutter)));
-      padding-right: max(var(--gutter), calc((100% - var(--page-max)) / 2 + var(--gutter))); }
-    .container { max-width: var(--page-max); padding: var(--gutter); }
-    .tabs-inner { max-width: none; }
+    /* one set of colours per verdict, used by the answer, the table and the details */
+    .k-low { --k-bg: var(--low-bg); --k-bd: var(--low-bd); --k-fg: var(--low-fg); }
+    .k-borderline { --k-bg: var(--surface); --k-bd: var(--low-bd); --k-fg: var(--low-fg); }
+    .k-medium { --k-bg: var(--med-bg); --k-bd: var(--med-bd); --k-fg: var(--med-fg); }
+    .k-high { --k-bg: var(--high-bg); --k-bd: var(--high-bd); --k-fg: var(--high-fg); }
+    .k-unknown, .k-loading, .k-off { --k-bg: var(--surface-2); --k-bd: var(--border); --k-fg: var(--text); }
+    .ic { width: 20px; height: 20px; flex: none; }
+    .ic circle { fill: var(--k-fg); }
+    .ic path { fill: none; stroke: var(--k-bg); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
 
-    /* surfaces: contrast + hairline, never shadow */
-    .card { border-radius: var(--radius-lg); padding: 28px; box-shadow: none; }
-    .card--muted { background: var(--surface-2); }
-    .hero { border-radius: var(--radius-lg); padding: 28px 32px; box-shadow: none; border-left-width: 6px; }
-    .hero-eyebrow { font-size: 12px; letter-spacing: .08em; }
-    .rec-action { font-size: 32px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
-    .rec-text { font-size: 15px; line-height: 1.7; }
-    .card-title { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
-    .card-sub, .section-label { font-size: 12px; }
-    .section-label { letter-spacing: .08em; }
-
-    /* buttons: dark fill by default, exactly one coral CTA per view */
-    .btn { border-radius: var(--radius); padding: 12px 22px; font-size: 15px; font-weight: 600; }
+    .btn { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 22px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+      color: var(--text); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     .btn:hover { background: var(--surface-2); }
+    .btn:disabled { cursor: default; }
     .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
     .btn-primary:hover { background: var(--text); opacity: .88; }
-    .btn-cta { background: var(--coral); color: #fff; border-color: var(--coral); }
-    .btn-cta:hover { background: var(--coral-deep); border-color: var(--coral-deep); }
 
-    .badge { border-radius: var(--radius-pill); padding: 5px 14px; font-size: 13px; font-weight: 600; }
-    .alert-bar { border-radius: var(--radius-lg); padding: 14px 22px; font-size: 15px; }
+    /* ---- the answer ---- */
+    .hero { background: var(--k-bg); border: 1px solid var(--k-bd); border-radius: var(--radius-lg); padding: 28px 32px 26px; margin-bottom: 20px; }
+    .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--k-fg); margin-bottom: 6px; }
+    .hero h1 { font-size: 42px; line-height: 1.12; letter-spacing: -.025em; font-weight: 700; color: var(--k-fg); margin-bottom: 10px; }
+    .hero p { font-size: 17px; line-height: 1.5; max-width: 86ch; text-wrap: pretty; }
+    .hero p + p { margin-top: 4px; }
+    .hero .small { font-size: 14.5px; margin-top: 8px; }
+    .strip { display: flex; gap: 10px; align-items: flex-start; background: var(--k-bg); border: 1px solid var(--k-bd); color: var(--k-fg); border-radius: min(14px, var(--radius-lg)); padding: 12px 16px; margin-top: 14px; line-height: 1.45; }
+    .acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
 
-    input, select, textarea { border-radius: var(--radius); border: 1px solid var(--border); font-family: inherit; font-size: 16px; }
-    input:not([type=checkbox]), select { padding: 12px 14px; }
-    input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 22px 24px 24px; margin-bottom: 20px; }
+    .draft-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 17px; }
+    .msg { font: inherit; background: var(--surface-2); border-radius: min(14px, var(--radius-lg)); padding: 14px 16px; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-    @media (max-width: 600px) {
-      .header { padding: 18px 20px 12px; }
-      .header--solo { padding-bottom: 22px; }
-      .today-banner { padding: 2px 20px 22px; border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
-      .header--solo { border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
-      .today-day { font-size: 32px; letter-spacing: -.8px; }
-      :root { --gutter: 20px; }
-      .container { padding: 20px; }
-      .card { padding: 20px; }
-      .hero { padding: 22px 20px; }
-      .rec-action { font-size: 26px; }
+    /* ---- airports by night ---- */
+    .grid { display: grid; grid-template-columns: 218px repeat(var(--nights), 1fr); gap: 8px; }
+    .grid > * { min-width: 0; grid-column: var(--c, auto); grid-row: var(--r, auto); }
+    .night { padding: 2px 4px 6px; font-size: 14px; color: var(--text-muted); line-height: 1.35; }
+    .night b { display: block; font-size: 16px; color: var(--text); }
+    .hub { padding: 6px 8px 6px 4px; align-self: center; line-height: 1.35; }
+    .hub b { display: block; font-size: 17px; letter-spacing: -.01em; }
+    .hub span { font-size: 14px; color: var(--text-muted); }
+    .more { background: none; border: 0; font: inherit; font-size: 14px; font-weight: 600; color: var(--brand); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px 0; display: block; }
+    .cell { background: var(--k-bg); border: 1px solid var(--k-bd); border-radius: min(16px, var(--radius-lg)); padding: 13px 16px; min-height: 84px; display: flex; flex-direction: column; justify-content: center; }
+    .cell .v { font-size: 17px; font-weight: 700; line-height: 1.3; color: var(--k-fg); display: flex; gap: 8px; align-items: center; }
+    .cell .r { font-size: 14.5px; margin-top: 3px; line-height: 1.4; }
+    .cell.k-off .r { font-size: 15px; line-height: 1.5; margin-top: 8px; }
+    .cell.k-loading .v { color: var(--text-muted); font-weight: 600; }
+    .grid.opened .merged, .grid:not(.opened) .single, .short, .merged .day { display: none; }
+    .note { font-size: 14.5px; color: var(--text-muted); padding: 12px 4px 0; }
+
+    /* same columns as the table, so each night's text sits under its box */
+    .detail { grid-column: 1 / -1; display: grid; grid-template-columns: inherit; gap: 14px 8px; background: var(--surface-2); border-radius: min(16px, var(--radius-lg)); padding: 16px 0; margin-bottom: 8px; font-size: 14.5px; }
+    .detail > div { min-width: 0; padding: 0 16px; }
+    .detail .about { padding: 0 8px 0 14px; }
+    .detail h3 { font-size: 15px; }
+    .detail p { margin-top: 6px; overflow-wrap: anywhere; }
+    .detail a { display: inline-block; padding: 4px 0; margin: -4px 0; font-weight: 600; text-underline-offset: 3px; }
+
+    /* ---- the other checks, one line each ---- */
+    .row { display: grid; grid-template-columns: 170px 1fr auto; column-gap: 18px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--border-2); font-size: 15.5px; }
+    .row:first-of-type { padding-top: 4px; }
+    .row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .row h3 { font-size: 16px; }
+    .row .lk { display: flex; gap: 16px; justify-content: flex-end; font-weight: 600; white-space: nowrap; }
+    .row .lk a { text-underline-offset: 3px; padding: 4px 0; }
+    .row .more { font-size: 15.5px; }
+    .row .out { grid-column: 1 / -1; }
+    .zip { display: flex; gap: 8px; }
+    .zip input { width: 120px; height: 46px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+    .zip .btn { height: 46px; }
+    .err { color: var(--high-fg); }
+    .days { margin-top: 12px; background: var(--surface-2); border-radius: min(16px, var(--radius-lg)); padding: 14px 18px; }
+    .days li { list-style: none; padding: 8px 0; border-top: 1px solid var(--border-2); }
+    .days li:first-of-type { border-top: 0; }
+    .days .v { display: flex; gap: 8px; align-items: center; font-weight: 700; color: var(--k-fg); }
+    .days p { font-size: 14.5px; }
+    .foot { font-size: 13px; color: var(--text-muted); text-align: center; padding: 4px 0 20px; line-height: 1.5; }
+
+    @media (max-width: 960px) {
+      .grid { grid-template-columns: 150px repeat(var(--nights), 1fr); }
+      .cell { padding: 12px; }
+      .long { display: none; }
+      .short { display: inline; }
+      .row { grid-template-columns: 140px 1fr auto; }
+    }
+    @media (max-width: 640px) {
+      :root { --gutter: 20px; --radius-lg: 24px; --radius-panel: 32px; }
+      .header { padding: 16px 20px 18px; flex-direction: column; }
+      .header-right { width: 100%; justify-content: space-between; }
+      .tabs { padding: 0 12px; }
+      .tabs-inner { gap: 2px; padding: 10px 0; }
+      .tab { padding: 9px 11px; font-size: 14px; }
+      .container { padding: 16px 12px; }
+      .hero { padding: 20px 18px; margin-bottom: 14px; }
+      .hero h1 { font-size: 31px; }
+      .hero p { font-size: 16px; }
+      .eyebrow { font-size: 13px; letter-spacing: .03em; }
+      .acts .btn { flex: 1; padding: 13px 10px; }
+      .card { padding: 16px 14px; margin-bottom: 14px; }
+
+      /* the airport's name on its own line, its nights side by side below it */
+      .grid { grid-template-columns: repeat(var(--shown), 1fr); gap: 6px; }
+      .grid > * { grid-column: auto; grid-row: auto; }
+      .night { padding: 0 2px; font-size: 13px; }
+      .night b { font-size: 15px; line-height: 1.25; }
+      .corner, .night.off, .grid .single { display: none; }
+      .hub { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 7px; padding: 10px 2px 0; }
+      .hub b { font-size: 16.5px; }
+      .hub .more { margin: -8px 0 -8px auto; padding: 8px 0 8px 12px; }
+      .cell { border-radius: min(12px, var(--radius-lg)); padding: 9px 11px; min-height: 62px; }
+      .cell .v { font-size: 15.5px; gap: 6px; }
+      .cell .r { font-size: 14px; line-height: 1.3; }
+      .ic { width: 17px; height: 17px; }
+      .grid .merged, .grid.opened .merged { display: flex; grid-column: 1 / -1; margin-top: 10px; padding: 13px 14px; }
+      .merged .v { display: block; }
+      .merged .day { display: inline; }
+      .cell.k-off .r { font-size: 14.5px; margin-top: 4px; }
+      .detail { grid-column: 1 / -1; grid-template-columns: 1fr; margin-bottom: 4px; padding: 14px 0; }
+      .detail > div, .detail .about { padding: 0 14px; }
+      .detail .about { order: 1; }
+      /* two nights have room for the full wording; three get the short one */
+      .two .long { display: inline; }
+      .two .short { display: none; }
+      .three .cell:not(.merged) { padding: 9px 8px; justify-content: flex-start; }
+      .three .cell:not(.merged) .v { font-size: 14.5px; gap: 5px; }
+      .three .cell:not(.merged) .r { font-size: 13px; }
+
+      .row { grid-template-columns: 1fr auto; row-gap: 3px; padding: 13px 4px; font-size: 15px; }
+      .row .tx { grid-column: 1 / -1; grid-row: 2; }
+      .zip input { width: 96px; }
+      .zip .btn { padding: 0 18px; }
+    }
+    @media (max-width: 380px) {
+      .tabs { padding: 0 8px; }
+      .tab { padding: 8px 9px; font-size: 13.5px; }
+    }
+    @media (max-width: 345px) {
+      .tabs { padding: 0 6px; }
+      .tabs-inner { gap: 1px; }
+      .tab { padding: 8px 5px; font-size: 13px; }
+      .three .cell:not(.merged) .v { flex-direction: column; align-items: flex-start; gap: 3px; }
+      .zip input { width: 78px; padding: 0 10px; }
+      .zip .btn { padding: 0 12px; }
     }
   </style>
   <script>
-    // Apply saved theme before paint to avoid a flash of the wrong mode.
+    // Apply a saved theme preference before paint to avoid a light-mode flash.
     (function(){ try { var t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.setAttribute('data-theme', t); } catch(e){} })();
   </script>
 </head>
 <body>
 
-<div class="header">
+<header class="header">
   <div>
-    <div class="h1">Overnight Shipping Weather Risk</div>
-    <div class="sub">Next 3 sort windows (10pm–4am local) &nbsp;·&nbsp; Houston origin &nbsp;+&nbsp; FedEx Memphis, UPS Louisville &amp; Indianapolis</div>
+    <div class="h1">Hub Forecasts</div>
+    <div class="sub">Is it safe to send next-day air tonight?</div>
   </div>
   <div class="header-right">
-    <div class="updated" id="last-updated">Loading...</div>
-    <button class="theme-toggle" id="theme-toggle" onclick="toggleTheme()" title="Toggle light/dark" aria-label="Toggle light/dark theme">🌙</button>
+    <div class="updated"><span id="updated">Loading…</span> <span aria-hidden="true">&nbsp;·&nbsp;</span> <button class="linkbtn" id="refresh" type="button">Refresh</button></div>
+    <button class="theme-toggle" id="theme-toggle" type="button" title="Toggle light/dark" aria-label="Toggle light/dark theme">🌙</button>
   </div>
-</div>
+</header>
 
-<div class="today-banner">
-  <div class="today-day" id="today-day">Loading...</div>
-  <div class="today-date" id="today-date"></div>
-</div>
-
-<div class="tabs">
+<nav class="tabs" aria-label="Pages">
   <div class="tabs-inner">
-    <a href="index.html" class="tab active">Hub Forecasts</a>
+    <a href="index.html" class="tab active" aria-current="page">Hub Forecasts</a>
     <a href="winter-pack.html" class="tab">Winter Pack</a>
     <a href="excursion.html" class="tab">Excursion Check</a>
   </div>
-</div>
+</nav>
 
-<div class="container">
+<main class="container">
 
-  <div id="alert-bar" style="display:none;" class="alert-bar">
-    <span>&#9888;</span>
-    <span id="alert-text"></span>
-  </div>
-
-  <!-- feed health: shown whenever the load was not complete and fresh -->
-  <div id="feed-status" style="display:none;" class="alert-bar warning"></div>
-
-  <div class="hero" id="hero">
-    <div class="hero-eyebrow">Tonight's call</div>
-    <div id="recommendation"><div class="rec-text">Loading forecast data…</div></div>
-  </div>
-
-  <div class="actions">
-    <button class="btn btn-cta" onclick="loadWeather()">&#8635; Refresh forecast</button>
-    <button class="btn" onclick="generateEmailText()">&#9993; Generate alert email</button>
-    <button class="btn" onclick="generateTeamMessage()">&#128172; Generate team message</button>
-  </div>
-  <div id="status-msg" class="status-msg"></div>
-
-  <div id="team-output" style="display:none; margin-bottom: 1.5rem;">
-    <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <div class="section-label" style="margin-bottom: 0;">Team message draft</div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <button class="btn btn-primary" onclick="copyTeamMessage()">Copy message</button>
-          <button class="btn" onclick="document.getElementById('team-output').style.display='none'" style="padding: 6px 10px;" title="Close">&times;</button>
-        </div>
-      </div>
-      <pre id="team-body" style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 14px; background: var(--surface-2); padding: 12px; border-radius: 6px; white-space: pre-wrap; line-height: 1.6;"></pre>
-      <div id="team-copy-status" style="font-size: 12px; color: var(--low-fg); margin-top: 8px; height: 16px;"></div>
+  <section class="hero k-loading" id="call">
+    <div id="call-text" aria-live="polite"><h1 class="rec-action">Checking the forecast…</h1><p>This takes a few seconds.</p></div>
+    <div class="acts">
+      <button class="btn btn-primary" id="team-btn" type="button" aria-expanded="false" aria-controls="draft">Team message</button>
+      <button class="btn" id="email-btn" type="button" aria-expanded="false" aria-controls="draft">Alert email</button>
     </div>
-  </div>
+  </section>
 
-  <div id="email-output" style="display:none; margin-bottom: 1.5rem;">
-    <div class="card">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
-        <div class="section-label" style="margin-bottom: 0;">Email draft</div>
-        <div style="display: flex; gap: 8px; align-items: center;">
-          <button class="btn" onclick="copyEmailField('subject')">Copy subject</button>
-          <button class="btn btn-primary" onclick="copyEmailField('body')">Copy body</button>
-          <button class="btn" onclick="document.getElementById('email-output').style.display='none'" style="padding: 6px 10px;" title="Close">&times;</button>
-        </div>
-      </div>
-      <div style="margin-bottom: 12px;">
-        <div style="font-size: 11px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px;">Subject</div>
-        <div id="email-subject" style="font-family: monospace; font-size: 13px; background: var(--surface-2); padding: 8px 10px; border-radius: 6px;"></div>
-      </div>
-      <div>
-        <div style="font-size: 11px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px;">Body</div>
-        <pre id="email-body" style="font-family: monospace; font-size: 13px; background: var(--surface-2); padding: 12px; border-radius: 6px; white-space: pre-wrap; line-height: 1.5; max-height: 400px; overflow-y: auto;"></pre>
-      </div>
-      <div id="copy-status" style="font-size: 12px; color: var(--low-fg); margin-top: 8px; height: 16px;"></div>
-    </div>
-  </div>
+  <section class="card" id="draft" aria-label="Message to copy" hidden></section>
 
-  <div class="hub-grid" id="hub-grid">
-    <div class="card" id="card-hou">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 8px;">
-        <div><div class="card-title">Houston (IAH)</div><div class="card-sub">Origin &mdash; our outbound gateway &middot; Central time</div></div>
-        <a href="https://www.windy.com/?29.9902,-95.3368,8" target="_blank" rel="noopener" style="font-size: 11px; color: var(--brand); text-decoration: none; white-space: nowrap;" title="View on Windy.com">Windy ↗</a>
-      </div>
-      <div id="nights-hou"></div>
-    </div>
-    <div class="card" id="card-mem">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 8px;">
-        <div><div class="card-title">Memphis (MEM)</div><div class="card-sub">FedEx World Hub &middot; Central time</div></div>
-        <a href="https://www.windy.com/?35.0421,-89.9765,8" target="_blank" rel="noopener" style="font-size: 11px; color: var(--brand); text-decoration: none; white-space: nowrap;" title="View on Windy.com">Windy ↗</a>
-      </div>
-      <div id="nights-mem"></div>
-    </div>
-    <div class="card" id="card-sdf">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 8px;">
-        <div><div class="card-title">Louisville (SDF)</div><div class="card-sub">UPS Worldport &middot; Eastern time</div></div>
-        <a href="https://www.windy.com/?38.1741,-85.7369,8" target="_blank" rel="noopener" style="font-size: 11px; color: var(--brand); text-decoration: none; white-space: nowrap;" title="View on Windy.com">Windy ↗</a>
-      </div>
-      <div id="nights-sdf"></div>
-    </div>
-    <div class="card" id="card-ind">
-      <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 8px;">
-        <div><div class="card-title">Indianapolis (IND)</div><div class="card-sub">UPS Secondary Hub &middot; Eastern time</div></div>
-        <a href="https://www.windy.com/?39.7173,-86.2944,8" target="_blank" rel="noopener" style="font-size: 11px; color: var(--brand); text-decoration: none; white-space: nowrap;" title="View on Windy.com">Windy ↗</a>
-      </div>
-      <div id="nights-ind"></div>
-    </div>
-  </div>
+  <section class="card" aria-labelledby="nights-title">
+    <h2 class="sr" id="nights-title">Each airport, night by night</h2>
+    <div id="nights"></div>
+  </section>
 
-  <div class="card card--muted" style="margin-bottom:1.5rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-      <div>
-        <div class="section-label" style="margin-bottom: 4px;">Cross-reference with carrier alerts</div>
-        <div style="font-size: 12px; color: var(--text-faint);">If carriers have declared a service disruption, expect delays even if conditions look clear here.</div>
-      </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <a href="https://www.fedex.com/en-us/service-alerts.html" target="_blank" rel="noopener" class="btn" style="text-decoration: none;">
-          <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #4D148C; margin-right: 4px;"></span>
-          FedEx alerts &nbsp;<span style="color:var(--text-faint); font-size: 11px;">↗</span>
-        </a>
-        <a href="https://www.ups.com/us/en/service-alerts.page" target="_blank" rel="noopener" class="btn" style="text-decoration: none;">
-          <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #8B5A2B; margin-right: 4px;"></span>
-          UPS alerts &nbsp;<span style="color:var(--text-faint); font-size: 11px;">↗</span>
-        </a>
-      </div>
+  <section class="card" aria-labelledby="more-title">
+    <h2 class="sr" id="more-title">Other checks before pickup</h2>
+    <div class="row">
+      <h3 id="zip-title">Delivery ZIP</h3>
+      <div class="tx" id="zip-note">See the weather where the box is going.</div>
+      <form class="zip" id="zip-form">
+        <input id="dest-zip" type="text" inputmode="numeric" maxlength="5" placeholder="ZIP" autocomplete="off" aria-labelledby="zip-title" aria-describedby="zip-note" />
+        <button class="btn btn-primary" id="zip-btn" type="submit">Check</button>
+      </form>
+      <div class="out" id="zip-result" aria-live="polite"></div>
     </div>
-  </div>
-
-  <div class="card" style="margin-bottom:1.5rem;">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-      <div>
-        <div class="section-label" style="margin-bottom: 4px;">Flight operations &amp; FAA delays</div>
-        <div style="font-size: 12px; color: var(--text-faint);">Live FAA ground stops and ground delay programs at our hubs.</div>
-      </div>
-      <a href="https://nasstatus.faa.gov/" target="_blank" rel="noopener" class="btn" style="text-decoration: none;">
-        FAA National Status &nbsp;<span style="font-size: 11px; color:var(--text-faint);">↗</span>
-      </a>
+    <div class="row">
+      <h3>Airport delays</h3>
+      <div class="tx" id="faa">Loading…</div>
+      <div class="lk"><a href="https://nasstatus.faa.gov/" target="_blank" rel="noopener">Live FAA page&nbsp;↗</a></div>
     </div>
-    <div id="faa-delays-list">
-      <div style="font-size: 13px; color: var(--text-faint); padding: 8px 0;">Loading FAA delay data...</div>
+    <div class="row">
+      <h3>Carrier notices</h3>
+      <div class="tx">FedEx and UPS post their own weather delays.</div>
+      <div class="lk"><a href="https://www.fedex.com/en-us/service-alerts.html" target="_blank" rel="noopener">FedEx&nbsp;↗</a><a href="https://www.ups.com/us/en/service-alerts.page" target="_blank" rel="noopener">UPS&nbsp;↗</a></div>
     </div>
-    <div style="font-size: 11px; color: var(--text-faint); margin-top: 10px; line-height: 1.5;">
-      A <strong>ground stop</strong> halts all flights to an airport. A <strong>ground delay program</strong> meters arrivals when capacity drops. Either will affect overnight package sort timing.
+    <div class="row">
+      <h3>Tropical storms</h3>
+      <div class="tx" id="tropical">Loading…</div>
+      <div class="lk"><a href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener" aria-label="National Hurricane Center">NHC&nbsp;↗</a></div>
     </div>
-  </div>
-
-  <div class="card" style="margin-bottom:1.5rem;">
-    <div style="margin-bottom: 4px;" class="section-label">Check a delivery destination</div>
-    <div style="font-size: 12px; color: var(--text-faint); margin-bottom: 12px;">A clear hub doesn't help if the destination is socked in. Enter a delivery ZIP to check weather where the package lands over the next two days.</div>
-    <form id="dest-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" onsubmit="lookupDestination(); return false;">
-      <input id="dest-zip" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="e.g. 80202"
-        style="flex:0 0 auto; width:130px; padding:8px 12px; font-size:14px; border:1px solid var(--border); border-radius:8px;" />
-      <button class="btn btn-primary" id="dest-btn" type="submit">Check destination</button>
-      <span id="dest-status" style="font-size:12px; color:var(--text-faint);"></span>
-    </form>
-    <div id="dest-result" style="margin-top:14px;"></div>
-  </div>
-
-  <div class="card card--muted" id="nhc-card" style="margin-bottom:1.5rem;">
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-      <div>
-        <div class="section-label" style="margin-bottom: 4px;">Tropical outlook — National Hurricane Center</div>
-        <div style="font-size: 12px; color: var(--text-faint);">Active storms and 7-day formation chances. A Gulf or East Coast system disrupts carrier networks and delivery-side timing even when the hubs are clear.</div>
-      </div>
-      <a href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener" class="btn" style="text-decoration: none;">
-        NHC &nbsp;<span style="font-size: 11px; color:var(--text-faint);">↗</span>
-      </a>
+    <div class="row">
+      <h3 id="cities-title">Other cities</h3>
+      <div class="tx" id="cities-names"></div>
+      <div class="lk"><button class="more" id="cities-btn" type="button" aria-expanded="false" aria-controls="cities">Show</button></div>
+      <div class="out" id="cities" hidden></div>
     </div>
-    <div id="nhc-outlook">
-      <div style="font-size: 13px; color: var(--text-faint); padding: 4px 0;">Loading tropical outlook...</div>
-    </div>
-  </div>
+  </section>
 
-  <div class="card card--muted" style="margin-bottom:1.5rem;">
-    <div class="section-label">Regional weather (informational only)</div>
-    <div id="regions-list"><div style="color:var(--text-faint); font-size:13px;">Loading regional weather...</div></div>
-  </div>
+  <p class="foot">Weather checked for 10pm–4am at each airport &nbsp;·&nbsp; Sources: National Weather Service, OpenWeatherMap, FAA, National Hurricane Center</p>
 
-  <div style="font-size:12px; color:var(--text-faint); text-align:center; padding-bottom: 2rem;">
-    Weather data via OpenWeatherMap &nbsp;·&nbsp; Sort window: 10pm–4am local hub time &nbsp;·&nbsp; Prescription Mart
-  </div>
+</main>
 
-</div>
-
+<!-- The ship days and holidays, shared with Winter Pack. ?v= is that file's VERSION (tests/hubs.js checks). -->
+<script src="winter-core.js?v=11"></script>
 <script>
-const WEATHER_API_KEY = '9a54213295e4acad6a2af136430650e5';
-  
-// IANA timezones for proper local-time evaluation at each hub
-const LOCATIONS = [
-  { id: 'hou', name: 'Houston (IAH)', label: 'Origin — outbound gateway', lat: 29.9902, lon: -95.3368, tz: 'America/Chicago', hub: true },
-  { id: 'mem', name: 'Memphis (MEM)', label: 'FedEx World Hub', lat: 35.0421, lon: -89.9765, tz: 'America/Chicago', hub: true },
-  { id: 'sdf', name: 'Louisville (SDF)', label: 'UPS Worldport', lat: 38.1741, lon: -85.7369, tz: 'America/Kentucky/Louisville', hub: true },
-  { id: 'ind', name: 'Indianapolis (IND)', label: 'UPS Secondary Hub', lat: 39.7173, lon: -86.2944, tz: 'America/Indiana/Indianapolis', hub: true },
-  { id: 'ord', name: 'Chicago (ORD)', label: 'Midwest', lat: 41.9742, lon: -87.9073, tz: 'America/Chicago' },
-  { id: 'dfw', name: 'Dallas (DFW)', label: 'South-Central', lat: 32.8998, lon: -97.0403, tz: 'America/Chicago' },
-  { id: 'atl', name: 'Atlanta (ATL)', label: 'Southeast', lat: 33.6407, lon: -84.4277, tz: 'America/New_York' },
-  { id: 'den', name: 'Denver (DEN)', label: 'Mountain', lat: 39.8561, lon: -104.6737, tz: 'America/Denver' },
-  { id: 'lax', name: 'Los Angeles (LAX)', label: 'West Coast', lat: 33.9425, lon: -118.408, tz: 'America/Los_Angeles' },
-  { id: 'jfk', name: 'New York (JFK)', label: 'Northeast', lat: 40.6413, lon: -73.7781, tz: 'America/New_York' },
-];
+// ==== hub rules ==============================================================
+// Everything the page decides, with no page, network or clock in it, so
+// tests/hubs.js can run this block exactly as it ships. The headline, the
+// table, the team message and the email all come from callFor(), so they can't
+// disagree.
+//
+// THE RULES
+//   - Each airport is judged on its own 10pm-4am: the worst of the
+//     OpenWeatherMap readings, the National Weather Service forecast, the
+//     warnings in effect during those hours, and FAA closures or ground stops
+//     that run into them.
+//   - Clouds alone are clear. (They used to count, and a year of airport
+//     records had 2 nights in 360 that would have read clear everywhere.)
+//   - Every box starts in Houston, so a hold in Houston holds everything.
+//   - Missing is never clear: an airport whose forecast or warnings didn't
+//     load leaves the night not checked.
+//   - Ship nights, delivery days and holidays come from winter-core.js, so
+//     this tab and Winter Pack always give the same dates.
+const HubRules = (function (W) {
+  'use strict';
 
-// Conservative risk tiers tuned for specialty pharma overnight shipping
-// Core principle: any thunderstorm in the forecast window = HIGH
-// (lightning halts ramp ops at FedEx/UPS hubs, packages don't move)
-// HIGH = Do not ship (severe weather likely to delay/cancel hub sort)
-// MEDIUM = Use caution (notify patients, ship time-sensitive only)
-// BORDERLINE = Monitor (conditions iffy but not concerning yet)
-// LOW = Clear
+  const HOME_TZ = 'America/Chicago';   // the pharmacy's clock: which day is "today", and every time shown
+  const NIGHTS = 3;                    // ship nights in the table
+  const RANK = { low: 0, borderline: 1, medium: 2, high: 3 };   // "unknown" has no rank: it is never fine
+  const HOUR = 3600000;
 
-const MEDIUM_WX = ['rain','snow','drizzle','shower','fog','mist'];
-const BORDERLINE_WX = ['light rain','light snow','overcast','wind','clouds','broken clouds','scattered clouds'];
+  // ---- words and dates --------------------------------------------------------
+  const list = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+  // names of warnings and agencies keep their capitals mid-sentence
+  const lower = (s) => /^FAA|(Warning|Watch|Advisory|Statement)$/.test(s) ? s : s[0].toLowerCase() + s.slice(1);
+  const format = (options) => { const f = new Intl.DateTimeFormat('en-US', options); return (t) => f.format(t).replace(/\u202f/g, ' '); };
+  const weekday = format({ weekday: 'long' });                      // these two take a calendar day,
+  const monthDay = format({ month: 'short', day: 'numeric' });
+  const homeTime = format({ timeZone: HOME_TZ, hour: 'numeric', minute: '2-digit' });   // these two an instant
+  const homeWeekday = format({ timeZone: HOME_TZ, weekday: 'short' });
+  const dayDate = (d) => `${weekday(d)}, ${monthDay(d)}`;
+  const count = (n) => ['no', 'one', 'two', 'three', 'four', 'five', 'six'][n] || n;
+  // "9 PM", "9:15 PM", "noon", always Central
+  const clock = (t) => { const s = homeTime(t).replace(':00', ''); return s === '12 PM' ? 'noon' : s; };
+  const dayClock = (t) => `${homeWeekday(t)} ${clock(t)}`;
+  // "9:01 AM", or "Mon 9:01 AM" when that wasn't today
+  const stamp = (t, now) => (W.daysBetween(homeToday(t), homeToday(now)) ? homeWeekday(t) + ' ' : '') + homeTime(t);
 
-function assessRisk(desc, wind, vis, temp) {
-  const d = (desc || '').toLowerCase();
-
-  // HIGH triggers — only unambiguous, serious conditions
-  // These are things that genuinely halt hub ops or threaten package integrity.
-  const isLight = d.includes('light') || d.includes('drizzle');
-  const hasTornado = d.includes('tornado');
-  const hasHurricane = d.includes('hurricane');
-  const hasBlizzard = d.includes('blizzard');
-  const hasIcing = (d.includes(' ice') || d.startsWith('ice') || d.includes('freezing') || d.includes('sleet'));
-  const hasHeavy = d.includes('heavy');
-
-  if (hasTornado || hasHurricane || hasBlizzard || hasIcing) return 'high';
-  if (hasHeavy && (d.includes('rain') || d.includes('snow'))) return 'high';
-  if (wind > 35) return 'high'; // sustained high wind only
-  if (vis && vis < 400) return 'high'; // < 0.25 mile - genuinely dangerous
-  if (temp !== null && temp < 15 && (d.includes('rain') || d.includes('snow') || d.includes('shower') || d.includes('drizzle'))) return 'high';
-
-  // MEDIUM — operationally meaningful conditions that warrant caution but not stopping.
-  // Thunderstorms WITHOUT "severe" qualifier go here, not HIGH.
-  // The NWS forecast text and active alerts are the real source of truth for severe weather.
-  const hasThunder = d.includes('thunder') || d.includes('lightning');
-  if (hasThunder) return 'medium';
-
-  let mediumFactors = 0;
-  if (!isLight && MEDIUM_WX.some(k => d.includes(k))) mediumFactors++;
-  if (wind > 22) mediumFactors++;
-  if (vis && vis < 1200) mediumFactors++; // ~3/4 mile
-  if (temp !== null && temp < 25 && d.includes('cloud')) mediumFactors++;
-
-  if (mediumFactors >= 3) return 'high';
-  if (mediumFactors >= 1) return 'medium';
-
-  // Borderline — light precip, breezy, cold but clear
-  if (BORDERLINE_WX.some(k => d.includes(k)) || isLight) return 'borderline';
-  if (wind > 18) return 'borderline';
-  if (temp !== null && temp < 22) return 'borderline';
-
-  return 'low';
-}
-
-function riskLabel(r) {
-  if (r === 'high') return 'Do not ship';
-  if (r === 'medium') return 'Use caution';
-  if (r === 'borderline') return 'Monitor';
-  return 'Clear to ship';
-}
-function riskClass(r) { return 'badge badge-' + r; }
-function dotClass(r) { return 'dot dot-' + r; }
-function riskRank(r) {
-  if (r === 'high') return 3;
-  if (r === 'medium') return 2;
-  if (r === 'borderline') return 1;
-  return 0;
-}
-
-// Intl.DateTimeFormat construction is expensive and these helpers run inside
-// nested loops (locations × nights × forecast slots), so cache one formatter
-// per timezone instead of allocating a fresh one on every call.
-const _hourFmt = {};
-const _dateFmt = {};
-function hourFormatter(tz) {
-  return _hourFmt[tz] || (_hourFmt[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false }));
-}
-function dateFormatter(tz) {
-  return _dateFmt[tz] || (_dateFmt[tz] = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }));
-}
-
-// Get the local hour at a given timezone for a given UTC date
-function getLocalHour(utcDate, tz) {
-  const h = hourFormatter(tz).formatToParts(utcDate).find(p => p.type === 'hour').value;
-  return parseInt(h, 10);
-}
-
-// Get a YYYY-MM-DD string for the local date at a given timezone.
-// en-CA already formats as YYYY-MM-DD, so the single string is the key.
-function getLocalDateKey(utcDate, tz) {
-  return dateFormatter(tz).format(utcDate);
-}
-
-// Build the next 3 "sort nights" — each night is identified by its EVENING date in local hub time
-// Example: Tuesday sort window = Tue 10pm–4am Wed, identified as "Tue YYYY-MM-DD"
-function getNext3SortNights(tz) {
-  // Each "sort night" is keyed by its evening date in local hub time. The
-  // upcoming window is always anchored to today's local date: before 4am we're
-  // still inside last evening's window, but the next decision the user cares
-  // about is tonight's, so "today" is the right anchor in every case.
-  const now = new Date();
-  const nights = [];
-  for (let i = 0; i < 3; i++) {
-    const date = new Date(now);
-    date.setDate(date.getDate() + i);
-    nights.push(getLocalDateKey(date, tz));
+  const formatters = {};
+  function parts(t, tz) {
+    const f = formatters[tz] || (formatters[tz] = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }));
+    const o = {};
+    f.formatToParts(new Date(t)).forEach(p => { o[p.type] = +p.value; });
+    return o;
   }
-  return nights;
-}
-
-function nightLabel(dateKey, idx) {
-  const labels = ['Tonight', 'Tomorrow night', 'Following night'];
-  // Parse the date key in a way that doesn't shift to UTC
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dateObj = new Date(y, m - 1, d);
-  const dayName = dateObj.toLocaleDateString('en-US', { weekday: 'short' });
-  const dateStr = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  return { primary: labels[idx] || dayName, secondary: `${dayName} ${dateStr}` };
-}
-
-// ---- network layer -------------------------------------------------------
-// Weather APIs fail in three distinct ways and the dashboard used to treat them
-// all as "API key not active yet": a bad/inactive key (401), throttling (429),
-// an upstream outage (5xx), or the browser being offline / CORS. Retry the
-// transient ones, and keep the real reason so the page can say what happened.
-class ApiError extends Error {
-  constructor(status, source) {
-    super(source + ' ' + (status ? 'HTTP ' + status : 'unreachable'));
-    this.status = status; this.source = source;
+  // the instant when a clock on the wall in `tz` reads this day and hour
+  function zoned(day, hour, tz) {
+    const wall = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate(), hour);
+    const offset = (t) => { const p = parts(t, tz); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(t / 60000) * 60000; };
+    return wall - offset(wall - offset(wall));
   }
-  get reason() {
-    if (this.status === 401 || this.status === 403) return 'the OpenWeatherMap key was rejected (401) — it may be new, mistyped, or deactivated';
-    if (this.status === 429) return 'we are being rate-limited (429) — too many requests for the free tier';
-    if (this.status >= 500) return this.source + ' is having an outage (' + this.status + ')';
-    if (!this.status) return 'no network response from ' + this.source + ' — offline, blocked, or DNS';
-    return this.source + ' returned HTTP ' + this.status;
-  }
-}
-const RETRY_STATUS = [408, 429, 500, 502, 503, 504];
-async function fetchRetry(url, opts, source, tries = 3) {
-  let last = null;
-  for (let i = 0; i < tries; i++) {
-    try {
-      const r = await fetch(url, opts);
-      if (r.ok) return r;
-      last = new ApiError(r.status, source);
-      if (!RETRY_STATUS.includes(r.status)) throw last;   // 401/404 will not fix themselves
-    } catch (e) {
-      last = (e instanceof ApiError) ? e : new ApiError(0, source);
-      if (e instanceof ApiError && !RETRY_STATUS.includes(e.status)) throw e;
+  function homeToday(now) { const p = parts(now, HOME_TZ); return new Date(p.year, p.month - 1, p.day); }
+  // 10pm-4am on the airport's own clock, for the night that starts on `ship`
+  function sortWindow(ship, tz) { return { from: zoned(ship, 22, tz), to: zoned(W.addDays(ship, 1), 4, tz) }; }
+
+  // ---- ship nights --------------------------------------------------------------
+  // The next nights a next-day box can go out. Friday is for Saturday-delivery
+  // boxes; weekends and carrier holidays have no pickup. `gap` marks a night
+  // whose box would sit through a holiday before it's delivered.
+  function shipNights(now) {
+    const today = homeToday(now), out = [];
+    for (let i = 0; out.length < NIGHTS && i < 14; i++) {
+      const ship = W.addDays(today, i), deliv = W.deliveryFor(ship);
+      if (!deliv) continue;
+      const next = W.addDays(ship, 1);
+      out.push({
+        ship, deliv, offset: i, saturdayOnly: ship.getDay() === 5,
+        name: i === 0 ? 'tonight' : i === 1 ? 'tomorrow night' : weekday(ship) + ' night',
+        gap: W.daysBetween(ship, deliv) > 1 ? { day: weekday(next), holiday: W.HOLIDAY_NAMES[W.dateKey(next)] || 'carrier holiday' } : null,
+      });
     }
-    if (i < tries - 1) await new Promise(r => setTimeout(r, 600 * Math.pow(2, i)));
+    return out;
+  }
+  // why nothing goes out today, on a day when nothing does
+  function idleToday(now) {
+    const today = homeToday(now);
+    if (W.deliveryFor(today)) return '';
+    return W.HOLIDAY_NAMES[W.dateKey(today)] || (today.getDay() === 0 || today.getDay() === 6 ? 'weekend' : 'no Saturday delivery');
+  }
+
+  // ---- reasons --------------------------------------------------------------------
+  // `weight` picks which of two equally bad reasons is the one to name.
+  const reason = (risk, weight, label, more) => ({ risk, weight, label, ...more });
+  const worst = (reasons) => reasons.reduce((a, b) => !a || RANK[b.risk] > RANK[a.risk] || (b.risk === a.risk && b.weight > a.weight) ? b : a, null);
+
+  // OpenWeatherMap's descriptions in plain words
+  const SKY = { 'clear sky': 'Clear', 'few clouds': 'Mostly clear', 'scattered clouds': 'Partly cloudy', 'broken clouds': 'Mostly cloudy', 'overcast clouds': 'Cloudy' };
+  function plainSky(desc) {
+    const d = (desc || '').toLowerCase(), heavy = /heavy|extreme/.test(d);
+    if (/thunder/.test(d)) return 'Thunderstorms' + (heavy && /rain/.test(d) ? ' with heavy rain' : '');
+    if (/freezing/.test(d)) return 'Freezing rain';
+    if (/sleet/.test(d)) return 'Sleet';
+    const wet = /snow/.test(d) ? (/rain/.test(d) ? 'rain and snow' : 'snow') : /drizzle/.test(d) ? 'drizzle' : /rain|shower/.test(d) ? 'rain' : '';
+    if (wet) return cap((heavy ? 'heavy ' : /light/.test(d) && wet !== 'drizzle' ? 'light ' : '') + wet);
+    return SKY[d] || cap(d) || 'No details';
+  }
+
+  // One 3-hour OpenWeatherMap reading: {desc, wind mph, vis metres or null, temp °F or null}
+  function readingReasons(r) {
+    const d = (r.desc || '').toLowerCase(), wind = r.wind || 0, sky = plainSky(d), out = [];
+    const light = /light|drizzle/.test(d), wet = /rain|snow|shower|drizzle/.test(d), thunder = /thunder/.test(d);
+    const blowing = (risk, weight) => reason(risk, weight + wind / 1000, `Wind ${Math.round(wind)} mph`, { wind: true });
+    if (/tornado|hurricane|blizzard/.test(d)) out.push(reason('high', 85, sky));
+    if (/freezing|sleet/.test(d)) out.push(reason('high', 82, sky));
+    if (/heavy|extreme/.test(d) && /rain|snow/.test(d)) out.push(reason('high', 76, sky));
+    if (wind > 35) out.push(blowing('high', 72));
+    if (r.vis !== null && r.vis < 400) out.push(reason('high', 70, 'Almost no visibility'));   // under 1/4 mile
+    if (r.temp !== null && r.temp < 15 && wet) out.push(reason('high', 68, `${sky} at ${Math.round(r.temp)}°F`));
+    if (thunder) out.push(reason('medium', 50, sky));
+    const strikes = [];
+    if (!light && !thunder && /rain|snow|shower|fog|mist/.test(d)) strikes.push(reason('medium', /snow/.test(d) ? 48 : 40, sky));
+    if (wind > 22) strikes.push(blowing('medium', 35));
+    if (r.vis !== null && r.vis < 1200) strikes.push(reason('medium', 34, 'Low visibility'));  // about 3/4 mile
+    // any one is a caution; rain or snow with strong wind and poor visibility stops a sort
+    strikes.forEach(s => out.push(strikes.length < 3 ? s : { ...s, risk: 'high' }));
+    if (light && !thunder) out.push(reason('borderline', 16, sky));
+    if (wind > 18) out.push(blowing('borderline', 12));
+    if (r.temp !== null && r.temp < 22) out.push(reason('borderline', 10 - r.temp / 1000, `Very cold (${Math.round(r.temp)}°F)`));
+    return out;
+  }
+
+  // The National Weather Service's written forecast. Wording that stops a sort:
+  const WRITTEN_HOLD = [[/tornado/, 'tornadoes'], [/hurricane/, 'hurricane'], [/tropical storm/, 'tropical storm'], [/blizzard/, 'blizzard'], [/ice storm/, 'ice storm'],
+    [/freezing (rain|drizzle)/, 'freezing rain'], [/severe thunderstorm|damaging wind|large hail|destructive/, 'severe storms'], [/flash flood/, 'flash flooding'],
+    [/heavy snow/, 'heavy snow'], [/periods of heavy rain/, 'heavy rain'], [/high wind warning/, 'high wind'], [/extreme/, 'extreme weather']];
+  // Plain rain, snow or sleet is a caution once it's likely. The service writes
+  // "a chance of snow" below 55%, "snow likely" up to about 75%, and just
+  // "snow" above that, so both of the last two count. Each part of a sentence
+  // is read on its own: "rain and a slight chance of sleet" is rain, and the
+  // closing "Chance of precipitation is 80%" no longer makes "snow likely"
+  // read as only a chance.
+  function writtenReasons(text) {
+    const out = [];
+    (text || '').toLowerCase().split(/\.(?:\s+|$)/).forEach(sentence => {
+      sentence.split(/,? then | and (?=(?:a )?(?:slight )?chance|patchy|areas of|widespread|isolated|scattered)/).forEach(p => {
+        const odds = /slight chance|isolated/.test(p) ? 'Slight chance of ' : /chance|scattered|\bfew\b|patchy|could|\bmay\b|possible/.test(p) ? 'Chance of ' : '';
+        const say = (risk, weight, what) => out.push(reason(risk, weight, odds ? odds + what : cap(what)));
+        WRITTEN_HOLD.forEach(([re, what], i) => { if (re.test(p)) say('high', 85 - i, what); });
+        if (/(could|may) be severe/.test(p)) say('medium', 53, 'severe storms');
+        if (/heavy rain|rain (could|may) be heavy/.test(p)) say('medium', 52, 'heavy rain');
+        if (/thunderstorm/.test(p)) say('medium', odds ? 39 : 50, 'thunderstorms');
+        if (/dense fog|freezing fog/.test(p)) out.push(/patchy/.test(p) ? reason('borderline', 15, 'Patchy dense fog') : reason('medium', 45, 'Dense fog'));
+        if (/gusty winds|wind gusts/.test(p)) say('medium', 34, 'gusty wind');
+        const q = p.replace(/snow showers?/g, 'snow').replace(/blowing snow|freezing (rain|drizzle)|showers and thunderstorms?/g, '');
+        const wet = list([/rain|shower|sprinkle|drizzle/.test(q) && 'rain', /sleet|ice pellets/.test(q) && 'sleet', /snow|flurr/.test(q) && 'snow'].filter(Boolean));
+        if (!wet) return;
+        if (odds) say('low', 5, wet);
+        else if (/light|sprinkle|drizzle|flurr/.test(q)) out.push(reason('borderline', 16, 'Light ' + wet));
+        else out.push(reason('medium', /snow|sleet/.test(wet) ? 48 : 40, cap(wet) + (/likely/.test(q) ? ' likely' : '')));
+      });
+    });
+    return out;
+  }
+  // "5 to 7 inches of snow", when the forecast gives an amount worth saying
+  function snowAmount(text) {
+    const m = /new snow(?: and sleet)? accumulation of ([^.]*?) possible/i.exec(text || '');
+    return m && !/less than/i.test(m[1]) ? m[1].replace(/^around /, 'about ') + ' of snow' : '';
+  }
+
+  // Warnings, by the names the Weather Service gives them (api.weather.gov/alerts/types).
+  // Anything else, such as frost and freeze notices (plants and pipes), shows in Details but doesn't count.
+  const HOLD_ALERTS = ['Tornado Warning', 'Tornado Watch', 'Severe Thunderstorm Warning', 'Flash Flood Warning', 'Winter Storm Warning', 'Blizzard Warning',
+    'Ice Storm Warning', 'Snow Squall Warning', 'Lake Effect Snow Warning', 'High Wind Warning', 'Extreme Wind Warning', 'Hurricane Warning', 'Tropical Storm Warning', 'Storm Surge Warning'];
+  const CAUTION_ALERTS = ['Severe Thunderstorm Watch', 'Flash Flood Watch', 'Flood Watch', 'Flood Warning', 'Winter Storm Watch', 'Winter Weather Advisory', 'Dense Fog Advisory',
+    'Freezing Fog Advisory', 'Dense Smoke Advisory', 'Dust Storm Warning', 'Blowing Dust Warning', 'Wind Advisory', 'High Wind Watch', 'Extreme Cold Warning', 'Hurricane Watch', 'Tropical Storm Watch',
+    'Storm Surge Watch', 'Special Weather Statement'];
+  const alertRisk = (event) => HOLD_ALERTS.includes(event) ? 'high' : CAUTION_ALERTS.includes(event) ? 'medium' : null;
+  const overlaps = (from, to, win) => from < win.to && to > win.from;
+  // One warning as the API sends it. A storm warning with no end is "until
+  // further notice"; a statement with none lasts until it expires.
+  function readAlert(p) {
+    const time = (v) => { const t = Date.parse(v || ''); return Number.isFinite(t) ? t : null; };
+    const openEnded = !p.ends && !!(p.parameters && p.parameters.VTEC);
+    return { event: p.event || 'Weather alert', headline: p.headline || '', from: time(p.onset) || time(p.effective) || 0, to: openEnded ? null : time(p.ends) || time(p.expires) };
+  }
+  // "until Wed 6 AM", "from Wed 6 PM to Thu noon", "until further notice"
+  function alertWhen(a, now) {
+    const start = a.from > now ? 'from ' + dayClock(a.from) : '';
+    if (a.to === null) return (start ? start + ' ' : '') + 'until further notice';
+    return start ? `${start} to ${dayClock(a.to)}` : `until ${dayClock(a.to)}`;
+  }
+
+  // FAA notices. Some closures only apply to private planes ("TO NON SKED GA
+  // ACFT"), and some to certain hours: "DLY 0700-1415" is every day, in UTC.
+  // Other days ("MON-FRI 0500-1100") are read as every day, to be safe.
+  const forEveryone = (c) => !/^\s*TO\b/.test(c.text || '');
+  function closedDuring(c, win) {
+    const from = Date.parse(c.startTime), to = c.endTime ? Date.parse(c.endTime) : Infinity, DAY = 24 * HOUR;
+    if (!Number.isFinite(from) || !forEveryone(c) || !overlaps(from, to, win)) return false;
+    const m = /\b(\d\d)(\d\d)-(\d\d)(\d\d)\b/.exec(c.text || '');
+    if (!m) return true;
+    const starts = (+m[1] * 60 + +m[2]) * 60000; let ends = (+m[3] * 60 + +m[4]) * 60000;
+    if (ends <= starts) ends += DAY;
+    for (let d = Math.floor(win.from / DAY) * DAY - DAY; d < win.to; d += DAY) if (overlaps(Math.max(d + starts, from), Math.min(d + ends, to), win)) return true;
+    return false;
+  }
+  function faaReasons(ev, win) {
+    const out = [], during = (x) => x && overlaps(Date.parse(x.startTime), Date.parse(x.endTime), win);
+    if (ev && ev.airportClosure && closedDuring(ev.airportClosure, win)) out.push(reason('high', 100, 'Airport closed'));
+    if (ev && during(ev.groundStop)) out.push(reason('medium', 58, 'FAA ground stop'));
+    if (ev && during(ev.groundDelay)) out.push(reason('medium', 56, 'FAA delays'));
+    return out;
+  }
+
+  // ---- one airport, one night --------------------------------------------------------
+  // src: {owm: readings, nws: periods, alerts, faa}. null = it didn't load,
+  // which is never the same as an empty list (nothing to report).
+  function judge(src, win) {
+    const slots = (src.owm || []).filter(r => r.t >= win.from && r.t < win.to + HOUR);   // through 4:59
+    const period = mainPeriod(src.nws || [], win);
+    const cell = { risk: 'low', win, period, slots: slots.length, wind: 0, low: null, noWarnings: !src.alerts, alerts: (src.alerts || []).filter(a => overlaps(a.from, a.to === null ? Infinity : a.to, win)) };
+    if (!slots.length && !period) {
+      const label = src.owm || src.nws ? 'No forecast yet' : 'Didn’t load';
+      return { ...cell, risk: 'unknown', missing: src.owm || src.nws ? 'range' : 'forecast', label, reason: label };
+    }
+    const reasons = [...slots.flatMap(readingReasons), ...writtenReasons(period && period.text)];
+    if (slots.length) {
+      cell.wind = Math.round(Math.max(...slots.map(r => r.wind || 0)));
+      const temps = slots.map(r => r.temp).filter(t => t !== null);
+      if (temps.length) cell.low = Math.round(Math.min(...temps));
+    } else {
+      cell.wind = Math.max(0, ...(period.wind.match(/\d+/g) || []).map(Number));   // "15 to 25 mph"
+      reasons.push(...readingReasons({ desc: '', wind: cell.wind, vis: null, temp: null }));
+    }
+    cell.sky = worst(reasons) || { label: slots.length ? plainSky(cloudiest(slots)) : cap(period.short.toLowerCase()) };   // the weather itself
+    reasons.push(...faaReasons(src.faa, win));
+    cell.alerts.forEach(a => {
+      const risk = alertRisk(a.event);
+      if (risk) reasons.push(reason(risk, a.event === 'Special Weather Statement' ? 20 : risk === 'high' ? 90 : 60, a.event, { alert: a }));
+    });
+    const top = cell.top = worst(reasons);
+    cell.risk = top ? top.risk : 'low';
+    cell.label = (top || cell.sky).label;
+    cell.snow = RANK[cell.risk] > 1 && period ? snowAmount(period.text) : '';
+    cell.reason = cell.label + (cell.snow ? ', ' + cell.snow.replace('inches', 'in.') : cell.wind > 15 && !(top && top.wind) ? `, wind ${cell.wind} mph` : '');
+    // fine so far, but the warnings never loaded: that isn't clear
+    if (cell.noWarnings && RANK[cell.risk] < 2) return { ...cell, risk: 'unknown', missing: 'warnings', reason: 'Storm warnings didn’t load' };
+    return cell;
+  }
+  function cloudiest(slots) {
+    const rank = (r) => ['clear', 'few', 'scattered', 'broken', 'overcast'].findIndex(w => r.desc.includes(w));
+    return slots.reduce((a, b) => rank(b) > rank(a) ? b : a).desc;
+  }
+  // the night period that covers most of the window ("Tonight", "Overnight", "Wednesday Night")
+  function mainPeriod(periods, win) {
+    let best = null, most = 0;
+    periods.forEach(p => { const share = Math.min(p.to, win.to) - Math.max(p.from, win.from); if (p.night && share > most) { best = p; most = share; } });
+    return best;
+  }
+
+  // In the table, a hold in Houston covers its whole night: nothing leaves, so
+  // no other airport can say "clear to ship" next to it.
+  const shown = (cell, start) => start.risk === 'high' && cell.risk !== 'high' ? { ...cell, risk: 'high', reason: 'Houston is on hold', heldAtStart: true } : cell;
+
+  // ---- the call -------------------------------------------------------------------------
+  const fine = (cell) => RANK[cell.risk] < 2;
+  const cities = (hs) => list(hs.map(h => h.city));
+  const withCarrier = (hs) => list(hs.map(h => h.carrier ? `${h.city} (${h.carrier})` : h.city));
+  // "Thunderstorms at Memphis, and rain at Houston and Louisville", worst first
+  function because(hs, i, total) {
+    const by = new Map();
+    hs.slice().sort((a, b) => b.cells[i].top.weight - a.cells[i].top.weight).forEach(h => by.set(h.cells[i].label, [...(by.get(h.cells[i].label) || []), h.city]));
+    const bits = [...by].map(([label, at], n) => `${n || !total ? lower(label) : label} at ${at.length === total ? `all ${count(total)} airports` : list(at)}`);
+    return bits.join(bits.length > 2 ? '; ' : ', and ');
+  }
+  function missingText(hubs, i) {
+    const none = hubs.filter(h => h.cells[i].missing === 'forecast'), warn = hubs.filter(h => !none.includes(h) && h.cells[i].noWarnings && h.cells[i].risk !== 'high');
+    const which = (hs) => hs.length === hubs.length ? '' : ` for ${cities(hs)}`;
+    return [none.length && `The forecast didn’t load${which(none)}.`, warn.length && `Storm warnings didn’t load${which(warn)}.`].filter(Boolean);
+  }
+
+  // hubs: [{city, carrier, origin, cells: [one per night]}]
+  function callFor(nights, hubs, idle) {
+    const night = nights[0], when = night.name, at = (risk) => hubs.filter(h => h.cells[0].risk === risk);
+    const held = at('high'), unknown = at('unknown'), caution = at('medium'), watch = at('borderline'), origin = hubs.find(h => h.origin);
+    const all = held.includes(origin) || held.length === hubs.length;
+    const status = held.length ? 'high' : unknown.length ? 'unknown' : night.gap || caution.length ? 'medium' : watch.length ? 'borderline' : 'low';
+    const c = { status, night, when, held, unknown, caution, watch, all, title: '', why: [], todo: [], ahead: [], next: null };
+    const overnight = (hs) => because(hs, 0, hubs.length) + ' overnight.';
+    const noDelivery = night.gap && `No ${night.gap.day} delivery (${night.gap.holiday})`, arrives = `A box shipped ${when} would arrive ${dayDate(night.deliv)}.`;
+
+    if (status === 'high') {
+      c.title = all ? `Hold all next-day air ${when}` : `Hold next-day air through ${cities(held)} ${when}`;
+      c.why.push(overnight(held));
+      if (all && held.length < hubs.length) c.why.push('Every box starts in Houston, so nothing should go out by next-day air.');
+      if (night.gap) c.why.push(`There’s also no ${night.gap.day} delivery (${night.gap.holiday}).`);
+      c.next = nextNight(nights, all ? hubs : hubs.filter(h => h === origin || held.includes(h)));
+      c.todo.push(nextText(c));
+      if (!all) {
+        c.why.push(...missingText(hubs, 0));
+        const others = hubs.filter(h => h !== origin && !held.includes(h)), start = origin.cells[0];
+        const go = others.filter(h => fine(h.cells[0]) && fine(start)), care = others.filter(h => h.cells[0].risk === 'medium' || (fine(h.cells[0]) && start.risk === 'medium'));
+        const blind = others.filter(h => h.cells[0].risk === 'unknown');
+        if (night.gap) c.todo.push(`Through the other airports, hold next-day air unless the box can wait until ${dayDate(night.deliv)}.`);
+        else {
+          if (go.length) c.todo.push(`${withCarrier(go)} ${go.length > 1 ? 'are' : 'is'} clear to ship.`);
+          if (care.length) c.todo.push(`Through ${withCarrier(care)}, ship time-sensitive shipments only and notify patients proactively.`);
+          if (start.risk === 'unknown') c.todo.push('Hold everything else until Houston’s forecast is checked.');
+          else if (blind.length) c.todo.push(`Don’t ship through ${withCarrier(blind)} until ${blind.length > 1 ? 'their forecasts are' : 'its forecast is'} checked.`);
+        }
+      }
+    } else if (status === 'unknown') {
+      c.title = `Can’t clear ${when} yet`;
+      c.why.push(...missingText(hubs, 0), caution.length ? overnight(caution) : unknown.length < hubs.length ? 'What did load looks fine.' : '');
+      if (night.gap) c.why.push(`${noDelivery}: a box shipped ${when} would arrive ${dayDate(night.deliv)}.`);
+      c.todo.push('Refresh in a minute. If it still won’t load, check weather.gov before you ship.');
+    } else {
+      if (night.gap) {
+        c.title = noDelivery;
+        c.why.push(arrives, caution.length || watch.length ? overnight(caution.length ? caution : watch) : 'The weather itself looks clear.');
+        c.todo.push('Hold next-day air unless the box can wait until then.');
+      } else if (status === 'medium') {
+        c.title = `Ship with caution ${when}`;
+        c.why.push(overnight(caution), 'Delays are possible.');
+        c.todo.push('Ship time-sensitive shipments only and notify patients proactively.');
+      } else if (status === 'borderline') {
+        c.title = `Ship ${when} with monitoring`;
+        c.why.push(overnight(watch));
+        c.todo.push('Ship as planned and watch for changes.');
+      } else {
+        c.title = `Clear to ship ${when}`;
+        const chance = hubs.some(h => h.cells[0].top);   // "Slight chance of rain" is still clear
+        c.why.push(`No ${chance ? 'weather delays' : 'rain, snow, fog or strong wind'} expected at any of the ${count(hubs.length)} airports overnight.`);
+      }
+      // a caution whose warnings didn't load could be hiding a hold
+      const blind = missingText(hubs, 0);
+      if (blind.length) c.why.push(...blind, 'Check weather.gov too.');
+    }
+    if (idle) c.why.unshift(`Nothing ships today (${idle}).`);
+    if (night.saturdayOnly) c.why.unshift('Friday is for Saturday-delivery boxes only.');
+    c.why = c.why.filter(Boolean);
+
+    // a later night that's already a hold, so tomorrow's boxes can go out today
+    if (status !== 'high') nights.forEach((n, i) => {
+      const bad = i && !n.gap ? hubs.filter(h => h.cells[i].risk === 'high') : [];
+      if (!bad.length) return;
+      const lead = bad.map(h => h.cells[i]).reduce((a, b) => b.top.weight > a.top.weight ? b : a);
+      c.ahead.push({ text: `${n.name} is a hold ${bad.length === hubs.length || bad.includes(origin) ? 'for all next-day air' : 'at ' + cities(bad)}`, lead });
+    });
+    return c;
+  }
+  // The best later night for a held box: the first fine one, or else the first
+  // that's only a caution. Friday counts just as a Saturday-delivery option.
+  function nextNight(nights, hubs) {
+    const later = nights.map((n, i) => ({ ...n, cells: hubs.map(h => h.cells[i]) })).slice(1).filter(n => !n.gap);
+    const good = (n) => n.cells.every(fine), ok = (n) => n.cells.every(c => RANK[c.risk] < 3);
+    const week = later.filter(n => !n.saturdayOnly), best = week.find(good) || week.find(ok) || null;
+    const saturday = later.find(n => n.saturdayOnly && good(n) && (!best || n.offset < best.offset)) || null;
+    return best || saturday ? { night: best, caution: !!best && !good(best), saturday } : null;
+  }
+  const shipDay = (n) => n.offset === 1 ? `tomorrow (${weekday(n.ship)})` : weekday(n.ship);
+  // "tomorrow (Friday) with Saturday delivery, or Monday for delivery Tuesday"
+  const nextDays = (x) => [x.saturday && `${shipDay(x.saturday)} with Saturday delivery`, x.night && `${shipDay(x.night)} for delivery ${weekday(x.night.deliv)}`].filter(Boolean).join(', or ');
+  function nextText(c) {
+    const x = c.next;
+    if (!x) return 'No good night in the forecast yet. Consider 2-day or ground for clinically appropriate shipments.';
+    const wait = W.daysBetween(c.night.deliv, (x.saturday || x.night).deliv);
+    return (c.all ? `Ship ${nextDays(x)} instead.` : `Ship those boxes ${nextDays(x)}.`) + (wait > 0 ? ` Patients should expect ${x.saturday && x.night ? 'at least ' : ''}a ${wait}-day delay.` : '')
+      + (x.caution ? ` ${cap(x.night.name)} is a caution too, so ship time-sensitive shipments only.` : '');
+  }
+  const aheadTitle = (a) => cap(a.text) + '.';
+  const aheadText = (a, now) => (a.lead.top.alert ? `${a.lead.top.alert.event} ${alertWhen(a.lead.top.alert, now)} (Central)` : a.lead.label) + (a.lead.snow ? ', ' + a.lead.snow : '') + '.';
+  // the one grey box that stands in for a whole night with no next-day delivery
+  function gapNote(night, hubs, i) {
+    const rough = hubs.filter(h => RANK[h.cells[i].risk] > 0), late = hubs.some(h => h.cells[i].missing === 'range');
+    return {
+      title: `No ${night.gap.day} delivery (${night.gap.holiday})`,
+      arrive: dayDate(night.deliv),
+      weather: rough.length ? because(rough, i, hubs.length) + '.' : missingText(hubs, i).join(' ') || (late ? 'No weather forecast for that night yet.' : 'The weather itself looks clear.'),
+    };
+  }
+
+  // ---- drafts -------------------------------------------------------------------------------
+  // Both are null when there's no honest message to send yet.
+  const headsUp = (c) => c.ahead.map(a => `Heads up: ${a.text} (${lower(a.lead.label)}).`).join(' ');
+  const holding = (c) => c.all ? 'all next-day air shipments' : `next-day air shipments through ${withCarrier(c.held)}`;
+  function teamMessage(c) {
+    const when = c.when, body = [];
+    if (c.status === 'unknown') return null;
+    if (c.status === 'high') {
+      body.push(`Due to forecasted severe weather overnight (${because(c.held, 0)}), we are holding ${holding(c)} ${when === 'tonight' ? 'today' : when} to avoid hub delays.`);
+      body.push(c.next ? `Please schedule ${c.all ? '' : 'those '}deliveries to ship ${nextDays(c.next)} whenever possible.` : 'There is no good night in the forecast yet. We will share a new ship date as soon as there is one.');
+      if (c.night.gap && !c.all) body.push(`There is also no ${c.night.gap.day} delivery (${c.night.gap.holiday}).`);
+      body.push(...c.todo.slice(1));
+    } else if (c.night.gap) {
+      body.push(`There is no ${c.night.gap.day} delivery (${c.night.gap.holiday}). A next-day air box shipped ${when} would arrive ${dayDate(c.night.deliv)}, so please hold next-day air unless the box can wait until then.`);
+      if (c.caution.length) body.push(`Weather delays are also possible: ${because(c.caution, 0)}.`);
+    } else if (c.status === 'medium') {
+      body.push(`Please use caution with next-day air ${when}: ${because(c.caution, 0)}. Delays are possible.`, 'Ship time-sensitive shipments only and notify patients proactively.');
+    } else {
+      body.push(`No shipping concerns ${when}. Overnight conditions at all hubs look acceptable for next-day air. Standard operations.`);
+      if (c.status === 'borderline') body.push(`We are watching ${because(c.watch, 0)}.`);
+    }
+    return ['Team,', ...body, headsUp(c), 'Thanks'].filter(Boolean).join('\n\n');
+  }
+  function emailDraft(c) {
+    const when = c.when, more = 'Will share another update if the picture changes. Reach out with any questions.';
+    const mail = (subject, ...body) => ({ subject, body: body.filter(Boolean).join('\n\n') });
+    if (c.status === 'unknown') return null;
+    if (c.status === 'high') return mail(`Heads up: holding ${c.all ? 'all next-day air' : `next-day air through ${cities(c.held)}`} ${when}`,
+      `Quick update: severe weather is forecast overnight (${because(c.held, 0)}).`,
+      `We're holding ${holding(c)} ${when} to avoid hub delays. ${c.next ? `The plan is to ship ${nextDays(c.next)} instead.` : 'Expect a delay of several days: there is no good night in the forecast yet.'}`,
+      c.night.gap && !c.all ? `There is also no ${c.night.gap.day} delivery (${c.night.gap.holiday}), so other next-day air shipped ${when} would arrive ${dayDate(c.night.deliv)}.` : '', more);
+    if (c.night.gap) return mail(`Heads up: no ${c.night.gap.day} delivery (${c.night.gap.holiday})`,
+      `Quick update: there is no delivery on ${c.night.gap.day} (${c.night.gap.holiday}). A next-day air box shipped ${when} would arrive ${dayDate(c.night.deliv)}.`,
+      `We're holding next-day air ${when} unless the box can wait until then.${c.caution.length ? ` Weather delays are also possible: ${because(c.caution, 0)}.` : ''}`, more);
+    if (c.status === 'medium') return mail(`Heads up: weather advisory ${when} at ${cities(c.caution)}`,
+      `Quick update: weather delays are possible overnight (${because(c.caution, 0)}).`,
+      `Time-sensitive shipments are going out, but some packages may run behind. We're monitoring and will adjust if conditions worsen.`, headsUp(c), more);
+    return mail(`Update: clear to ship ${when}, ${(c.night.offset < 2 ? dayDate : monthDay)(c.night.ship)}`, `Quick update: overnight conditions look acceptable at all hubs. Standard operations ${when}.`, headsUp(c));
+  }
+
+  // ---- the FAA and hurricane lines -------------------------------------------------------------
+  // what the FAA has posted for one airport: ["ground stop, no flights in until Tue 4:30 PM (snow)", …]
+  function faaLines(ev, now) {
+    const out = [], on = (x) => x && !(Date.parse(x.endTime) <= now), why = (s) => s ? ` (${s.toLowerCase()})` : '';
+    const when = (x) => alertWhen({ from: Date.parse(x.startTime) || 0, to: Date.parse(x.endTime) || null }, now);
+    const late = (m) => { m = Math.round(+m); return !(m > 0) ? 'late' : m < 60 ? `about ${m} min late` : `about ${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''} late`; };
+    const c = ev.airportClosure, s = ev.groundStop, g = ev.groundDelay;
+    if (on(c) && forEveryone(c)) out.push(`airport closed ${when(c)}${c.text ? ` (FAA notice: “${c.text}”, UTC)` : ''}`);
+    if (on(s)) out.push(`ground stop, no flights in ${when(s)}${why(s.impactingCondition)}`);
+    if (on(g)) out.push(`flights in are ${late(g.avgDelay)} ${when(g)}${why(g.impactingCondition)}`);
+    // these two carry no end time: they were true when the FAA was last checked
+    [['arrivalDelay', 'arrivals'], ['departureDelay', 'departures']].forEach(([k, what]) => {
+      const d = ev[k], weather = d && /(?:^|\/ ?)WX:(.+)/.exec(d.reason || '');   // "WX:Snow/Ice", "MEM / WX:Low Visibility"
+      if (d) out.push(`${what} were ${late(d.averageDelay)}${why(weather && weather[1])}`);
+    });
+    return out;
+  }
+  function tropicalLine(d) {
+    const storms = (d.storms || []).map(s => `${s.classification || 'Storm'} ${s.name}, ${s.basin}${s.windMph ? ` (${s.windMph} mph)` : ''}.`);
+    const watched = (d.outlooks || []).map(o => ({ basin: o.basin, chances: (o.areas || []).map(a => a.chance7day || 0).filter(Boolean) })).filter(o => o.chances.length)
+      .map(o => `${o.basin}: ${count(o.chances.length)} area${o.chances.length > 1 ? 's' : ''} being watched, up to ${Math.max(...o.chances)}% likely to form in 7 days.`);
+    return [...storms, ...watched].join(' ') || 'None expected in the next 7 days.';
+  }
+
+  return { HOME_TZ, NIGHTS, RANK, HOLD_ALERTS, CAUTION_ALERTS, list, cap, weekday, monthDay, dayDate, clock, dayClock, stamp, parts, homeToday, zoned, sortWindow, shipNights, idleToday,
+    plainSky, readingReasons, writtenReasons, snowAmount, worst, alertRisk, readAlert, alertWhen, closedDuring, faaReasons, judge, shown, callFor, aheadTitle, aheadText, gapNote, teamMessage, emailDraft, faaLines, tropicalLine };
+})(typeof WinterCore === 'undefined' ? null : WinterCore);
+// ==== end hub rules ==========================================================
+
+const $ = (id) => document.getElementById(id);
+if (!window.WinterCore) {   // it holds the ship days and holidays, so nothing here can be right without it
+  $('call-text').innerHTML = '<h1 class="rec-action">Page data didn’t load</h1><p>Reload the page. If it keeps happening, check weather.gov before you ship.</p>';
+  $('updated').textContent = 'Not loaded'; $('refresh').textContent = 'Reload'; $('refresh').onclick = () => location.reload();
+  throw new Error('winter-core.js did not load');
+}
+const R = HubRules;
+
+const WEATHER_API_KEY = '9a54213295e4acad6a2af136430650e5';
+// The airports the call depends on. `origin`: every box passes through it.
+const HUBS = [
+  { id: 'hou', city: 'Houston', code: 'IAH', role: 'Every box starts here', origin: true, lat: 29.9902, lon: -95.3368, tz: 'America/Chicago' },
+  { id: 'mem', city: 'Memphis', code: 'MEM', role: 'FedEx main hub', carrier: 'FedEx', lat: 35.0421, lon: -89.9765, tz: 'America/Chicago' },
+  { id: 'sdf', city: 'Louisville', code: 'SDF', role: 'UPS main hub', carrier: 'UPS', lat: 38.1741, lon: -85.7369, tz: 'America/Kentucky/Louisville' },
+  { id: 'ind', city: 'Indianapolis', code: 'IND', role: 'FedEx second hub', carrier: 'FedEx', lat: 39.7173, lon: -86.2944, tz: 'America/Indiana/Indianapolis' },
+];
+// For information only: loaded when someone presses Show, and never part of the call.
+const OTHER_CITIES = [
+  { id: 'ord', city: 'Chicago', lat: 41.9742, lon: -87.9073, tz: 'America/Chicago' },
+  { id: 'dfw', city: 'Dallas', lat: 32.8998, lon: -97.0403, tz: 'America/Chicago' },
+  { id: 'atl', city: 'Atlanta', lat: 33.6407, lon: -84.4277, tz: 'America/New_York' },
+  { id: 'den', city: 'Denver', lat: 39.8561, lon: -104.6737, tz: 'America/Denver' },
+  { id: 'lax', city: 'Los Angeles', lat: 33.9425, lon: -118.408, tz: 'America/Los_Angeles' },
+  { id: 'jfk', city: 'New York', lat: 40.6413, lon: -73.7781, tz: 'America/New_York' },
+];
+const MIN = 60000;
+const REFRESH_MS = 15 * MIN, RETRY_MS = 3 * MIN;     // how often an open page updates itself, and sooner after a failed load
+const TIMEOUT_MS = 10 * 1000;                        // one request, its body included
+// When a refresh fails, the last good copy stands in for this long. After that it counts as not loaded.
+const MAX_AGE = { owm: 180 * MIN, nws: 180 * MIN, alerts: 60 * MIN };
+const FAA_OLD_MS = 90 * MIN;                         // an airport check older than this gets a warning beside it
+
+// ---- network ---------------------------------------------------------------------
+class LoadError extends Error {
+  constructor(source, status) { super(`${source}: ${status || 'no answer'}`); this.source = source; this.status = status; }
+  get why() {
+    if (this.source === OWM && (this.status === 401 || this.status === 403)) return 'the OpenWeatherMap key was rejected';
+    if (this.status === 429) return `too many requests to ${this.source}`;
+    if (this.status) return `${this.source} is having trouble`;
+    return navigator.onLine === false ? 'no internet connection' : `no answer from ${this.source}`;
+  }
+}
+const OWM = 'OpenWeatherMap', NWS = 'the National Weather Service';
+// Tries again after a hiccup, but gives up on a request that has hung twice, so
+// one dead connection can't leave the page waiting.
+async function get(url, source, as) {
+  let last, hung = 0;
+  for (let i = 0; i < 3 && hung < 2; i++) {
+    if (i) await new Promise(r => setTimeout(r, 700 * i));
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), TIMEOUT_MS);
+    try {
+      const r = await fetch(url, { signal: stop.signal, ...(source === NWS ? { headers: { Accept: 'application/geo+json' } } : source === 'this site' ? { cache: 'no-cache' } : {}) });
+      if (r.ok) return await r[as || 'json']();
+      last = new LoadError(source, r.status);
+      if (![408, 429, 500, 502, 503, 504].includes(r.status)) break;   // a 404 or a bad key won't fix itself
+    } catch (e) {
+      last = new LoadError(source, 0);
+      if (stop.signal.aborted) hung++;
+    } finally { clearTimeout(timer); }
   }
   throw last;
 }
 
-async function fetchNWSAlerts(lat, lon) {
-  // National Weather Service API — free, no key required, authoritative for US severe weather
-  const url = `https://api.weather.gov/alerts/active?point=${lat},${lon}`;
+async function getReadings(p) {
+  const d = await get(`https://api.openweathermap.org/data/2.5/forecast?lat=${p.lat}&lon=${p.lon}&appid=${WEATHER_API_KEY}&units=imperial`, OWM);
+  const num = (v) => typeof v === 'number' ? v : null;
+  const list = (d.list || []).map(i => ({ t: i.dt * 1000, desc: (i.weather && i.weather[0] && i.weather[0].description) || '', wind: (i.wind && i.wind.speed) || 0, vis: num(i.visibility), temp: num(i.main && i.main.temp) }));
+  if (!list.length) throw new LoadError(OWM, 500);
+  p.offset = ((d.city && d.city.timezone) || 0) * 1000;   // the delivery ZIP has no time zone of its own
+  return list;
+}
+
+// Where a place's written forecast lives almost never changes, so it's kept
+// between visits, and looked up again when the saved address stops working.
+const POINTS_KEY = 'nws-points-cache-v1';
+function savedPoints() { try { return JSON.parse(localStorage.getItem(POINTS_KEY)) || {}; } catch (e) { return {}; } }
+async function getWritten(p) {
+  const at = `${p.lat},${p.lon}`, saved = savedPoints()[at];
+  const read = async (url) => {
+    const periods = ((await get(url, NWS)).properties.periods || []).map(q => ({ name: q.name, night: q.isDaytime === false, from: Date.parse(q.startTime), to: Date.parse(q.endTime) || Date.parse(q.startTime) + 12 * 60 * MIN,
+      short: q.shortForecast || '', text: q.detailedForecast || q.shortForecast || '', wind: typeof q.windSpeed === 'string' ? q.windSpeed : '' }));
+    if (!periods.length) throw new LoadError(NWS, 500);
+    return periods;
+  };
+  if (saved) try { return await read(saved); } catch (e) { if (e.status !== 404) throw e; }
+  const url = (await get(`https://api.weather.gov/points/${at}`, NWS)).properties.forecast;
+  const periods = await read(url);
+  try { localStorage.setItem(POINTS_KEY, JSON.stringify({ ...savedPoints(), [at]: url })); } catch (e) {}
+  return periods;
+}
+async function getAlerts(p) {
+  return ((await get(`https://api.weather.gov/alerts/active?point=${p.lat},${p.lon}`, NWS)).features || []).map(f => R.readAlert(f.properties));
+}
+
+// ---- what's loaded ------------------------------------------------------------------
+// Only raw readings are kept, each with the time it arrived. The verdicts are
+// worked out from them every time, so an old answer can never stay on screen
+// after the day changes or the data gets too old.
+const SAVE_KEY = 'hub-forecast-v2';
+let got = {};                  // id → {owm, nws, alerts: {at, data}}
+const failures = {};           // id → {owm, nws, alerts: LoadError}: what didn't answer when last asked
+const pending = new Set();     // ids being loaded now
+let busy = false, firstLoad = true, lastLoad = 0;
+let faa = null;                // {events, at}, or false when it didn't load
+let tropical = null;
+let details = new Set(), draft = '', citiesOpen = false;   // what the reader has opened
+
+const SOURCES = { owm: getReadings, nws: getWritten, alerts: getAlerts };
+async function loadPlace(p) {
+  const mine = got[p.id] || (got[p.id] = {}), failed = failures[p.id] || (failures[p.id] = {});
+  pending.add(p.id);
+  await Promise.all(Object.entries(SOURCES).map(([k, load]) => load(p).then(
+    data => { mine[k] = { at: Date.now(), data }; delete failed[k]; },
+    e => { failed[k] = e instanceof LoadError ? e : new LoadError(k === 'owm' ? OWM : NWS, 500); console.error(p.id, k, e); })));
+  pending.delete(p.id);
+  render();
+}
+async function load() {
+  if (busy) return;
+  busy = true; lastLoad = Date.now();
+  loadFaa(); loadTropical();
+  if (citiesOpen) OTHER_CITIES.forEach(loadPlace);
+  const work = Promise.all(HUBS.map(loadPlace));
+  render();
+  await work;
+  busy = false; firstLoad = false;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(Object.fromEntries(HUBS.map(h => [h.id, got[h.id]])))); } catch (e) {}
+  render();
+}
+async function loadFaa() {
   try {
-    const resp = await fetchRetry(url, { headers: { 'Accept': 'application/geo+json' } }, 'NWS');
-    const data = await resp.json();
-    return (data.features || []).map(f => ({
-      event: f.properties.event,
-      severity: f.properties.severity,
-      headline: f.properties.headline,
-      description: f.properties.description,
-      onset: f.properties.onset,
-      ends: f.properties.ends || f.properties.expires,
-    }));
-  } catch(e) {
-    console.error('NWS alerts fetch failed:', e);
-    return null;   // null = "we do not know", which is NOT the same as "no alerts"
-  }
+    const [events, at] = await Promise.all([get('data/faa-events.json', 'this site'), get('data/faa-events.timestamp', 'this site', 'text')]);
+    faa = { events, at: Date.parse(at.trim()) };
+  } catch (e) { faa = faa || false; }
+  render();
+}
+async function loadTropical() {
+  try { tropical = await get('data/nhc-outlook.json', 'this site'); } catch (e) { tropical = tropical || false; }
+  render();
 }
 
-// The NWS /points/{lat,lon} → forecast-URL mapping never changes for fixed
-// coordinates, so resolve it once and persist it. This drops one request per
-// location on every load after the first.
-const NWS_POINTS_CACHE_KEY = 'nws-points-cache-v1';
-function getCachedForecastUrl(lat, lon) {
+// A saved copy from an earlier visit isn't shown while the first load runs,
+// unless it's as new as an open page's would be: the answer shouldn't change
+// under someone who has just read it.
+function copyOf(id, k, now) {
+  const g = got[id] && got[id][k];
+  return g && Array.isArray(g.data) && Math.abs(now - g.at) < (firstLoad && busy ? REFRESH_MS : MAX_AGE[k]) ? g : null;
+}
+// Still waiting for something that hasn't been asked for before. A source that
+// failed last time doesn't blank its airport on every retry.
+const waiting = (p, now) => pending.has(p.id) && Object.keys(SOURCES).some(k => !copyOf(p.id, k, now) && !failures[p.id][k]);
+function sources(p, now) {
+  const data = (k) => { const g = copyOf(p.id, k, now); return g && g.data; };
+  return { owm: data('owm'), nws: data('nws'), alerts: data('alerts'), faa: p.code && faa ? faa.events.find(e => e.airportId === p.code) : null };
+}
+function view(now) {
+  const nights = R.shipNights(now);
+  const hubs = HUBS.map(h => ({ ...h, cells: nights.map(n => waiting(h, now) ? { risk: 'loading', alerts: [], low: null } : R.judge(sources(h, now), R.sortWindow(n.ship, h.tz))) }));
+  return { now, nights, hubs, call: hubs.some(h => h.cells[0].risk === 'loading') ? null : R.callFor(nights, hubs, R.idleToday(now)) };
+}
+
+// ---- drawing ----------------------------------------------------------------------------
+const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Touch the page only where something changed, and leave the keyboard where it was.
+function paint(el, html) {
+  if (el.painted === html) return;
+  const at = el.contains(document.activeElement) ? document.activeElement.id : '';
+  el.innerHTML = el.painted = html;
+  if (at && $(at)) $(at).focus({ preventScroll: true });
+}
+const LABEL = { low: ['Clear to ship', 'Clear'], borderline: ['Monitor', 'Monitor'], medium: ['Use caution', 'Caution'], high: ['Do not ship', 'Hold'], unknown: ['Not checked', 'Not checked'] };
+const MARK = {
+  low: '<path d="M5.6 10.4l3 3 5.9-6.4"/>', medium: '<path d="M10 5.2v5.4M10 14.4v.1"/>', high: '<path d="M6.8 6.8l6.4 6.4M13.2 6.8l-6.4 6.4"/>',
+  borderline: '<path d="M4.2 10S6.4 6.4 10 6.4 15.8 10 15.8 10 13.6 13.6 10 13.6 4.2 10 4.2 10zM10 10v.1"/>', unknown: '<path d="M7.5 7.9a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1.8-1.1 1.6M10 14.6v.1"/>',
+};
+const icon = (risk) => `<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="10"/>${MARK[risk]}</svg>`;
+const verdict = (risk) => `${icon(risk)}<span class="long">${LABEL[risk][0]}</span><span class="short">${LABEL[risk][1]}</span>`;
+const unbroken = (s) => esc(s).replace(/\w+-day\b/g, '<span class="nb">$&</span>');
+const breakable = (s) => esc(s).replace(/hunderstorm/g, 'hunder&shy;storm');   // the one word too long for a phone's third of a screen
+const time = (t) => R.stamp(t, Date.now());
+// "Light snow, wind up to 21 mph, low 24°F", leaving out a number the first part already gives
+const weatherLine = (c, wind) => esc([c.sky.label, c.wind > wind && !c.sky.wind ? `wind up to ${c.wind} mph` : '', c.low !== null && !/°F/.test(c.sky.label) ? `low ${c.low}°F` : ''].filter(Boolean).join(', '));
+
+function render() {
+  const now = Date.now(), v = view(now);
+  renderHeader();
+  renderCall(v);
+  renderDraft(v.call);
+  renderNights(v);
+  renderFaa(now);
+  $('tropical').textContent = tropical ? R.tropicalLine(tropical) : tropical === false ? 'Couldn’t load. Look at the hurricane center’s page.' : 'Loading…';
+  renderCities(v);
+}
+function renderHeader() {
+  const times = HUBS.flatMap(h => Object.values(got[h.id] || {}).map(g => g.at));
+  $('updated').textContent = busy ? (firstLoad ? 'Loading…' : 'Refreshing…') : times.length ? 'Updated ' + time(Math.max(...times)) : 'Not loaded';
+  $('refresh').disabled = busy;
+}
+function renderCall({ now, call }) {
+  $('call').className = 'hero k-' + (call ? call.status : 'loading');
+  if (!call) { paint($('call-text'), '<h1 class="rec-action">Checking the forecast…</h1><p>This takes a few seconds.</p>'); return; }
+  const strip = (risk, html) => `<div class="strip k-${risk}"><span aria-hidden="true">⚠</span><span>${html}</span></div>`, n = call.night, old = oldNote(now);
+  paint($('call-text'), `<div class="eyebrow"><span class="nb">Ships ${R.dayDate(n.ship)} →</span> <span class="nb">Delivered ${R.dayDate(n.deliv)}</span></div>
+    <h1 class="rec-action">${esc(call.title)}</h1>
+    <p>${unbroken(call.why.join(' '))}</p><p><b>${unbroken(call.todo.join(' '))}</b></p>${call.status === 'unknown' ? `<p class="small">Reason: ${esc(whyNot(call.unknown, now))}.</p>` : ''}
+    ${call.ahead.map(a => strip('high', `<b>${esc(R.aheadTitle(a))}</b> ${esc(R.aheadText(a, now))}`)).join('')}${old ? strip('medium', esc(old)) : ''}`);
+}
+// "No internet connection": what stopped the airports that couldn't be checked
+const whyNot = (hubs, now) => [...new Set(hubs.flatMap(h => Object.keys(failures[h.id]).filter(k => !copyOf(h.id, k, now)).map(k => failures[h.id][k].why)))].join('; ') || 'the last copy is too old to use';
+// The last refresh failed, and what's on screen is the copy from before it.
+function oldNote(now) {
+  const old = HUBS.map(h => ({ city: h.city, uses: Object.keys(failures[h.id] || {}).filter(k => copyOf(h.id, k, now)).map(k => ({ at: got[h.id][k].at, why: failures[h.id][k].why })) })).filter(o => o.uses.length);
+  if (!old.length) return '';
+  const first = old.flatMap(o => o.uses).reduce((a, b) => b.at < a.at ? b : a);
+  return old.length === HUBS.length ? `This is from ${time(first.at)}. The last refresh didn’t go through: ${first.why}.` : `${R.list(old.map(o => o.city))} didn’t update in the last refresh, so part of this is from ${time(first.at)}.`;
+}
+// One of the two forecasts is missing, but the other one and the warnings still make a call.
+function sourceNotes(now) {
+  const without = (k) => HUBS.filter(h => (failures[h.id] || {})[k] && !copyOf(h.id, k, now) && copyOf(h.id, k === 'owm' ? 'nws' : 'owm', now));
+  return [['owm', 'OpenWeatherMap', 'the National Weather Service'], ['nws', 'The written National Weather Service forecast', 'OpenWeatherMap']].map(([k, name, other]) => {
+    const hs = without(k);
+    return hs.length ? `${name} didn’t load for ${hs.length === HUBS.length ? 'any airport' : R.list(hs.map(h => h.city))} (${failures[hs[0].id][k].why}), so ${other} is used alone.` : '';
+  }).filter(Boolean);
+}
+
+function renderNights({ now, nights, hubs }) {
+  const start = hubs.find(h => h.origin), columns = nights.filter(n => !n.gap).length;
+  const place = (c, r) => `style="--c:${c}; --r:${r};"`;
+  const cell = (c, n, col, row) => c.risk === 'loading' ? `<div class="cell k-loading" ${place(col, row)}><div class="v">Checking…</div></div>`
+    : `<div class="cell k-${c.risk}" ${place(col, row)}><div class="v"><span class="sr">${R.cap(n.name)}: </span>${c.missing === 'range' ? 'No forecast yet' : verdict(c.risk)}</div>${c.missing === 'range' ? '' : `<div class="r">${breakable(c.reason)}</div>`}</div>`;
+  let html = `<div class="night corner" ${place(1, 1)}></div>` + nights.map((n, i) => `<div class="night${n.gap ? ' off' : ''}" ${place(i + 2, 1)}><b>${R.cap(n.name)}</b>${n.ship.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}${n.saturdayOnly ? '<br>Saturday delivery only' : ''}</div>`).join('');
+  let row = 2;
+  hubs.forEach(h => {
+    const isOpen = details.has(h.id);
+    html += `<div class="hub" ${place(1, row)}><b>${h.city}</b><span>${h.role}</span><button class="more" type="button" id="more-${h.id}" data-hub="${h.id}" aria-expanded="${isOpen}" aria-controls="detail-${h.id}">${isOpen ? 'Hide' : 'Details'}<span class="sr"> for ${h.city}</span></button></div>`
+      + nights.map((n, i) => n.gap ? `<div class="cell k-off single" ${place(i + 2, row)}><div class="r">No ${n.gap.day} delivery (${esc(n.gap.holiday)})</div></div>` : cell(R.shown(h.cells[i], start.cells[i]), n, i + 2, row)).join('');
+    row++;
+    if (isOpen) html += `<div class="detail" id="detail-${h.id}" style="--r:${row++};">${detail(h, nights, now, start)}</div>`;
+  });
+  // a night with no next-day delivery is one grey box, whatever the weather
+  nights.forEach((n, i) => {
+    if (!n.gap) return;
+    const g = R.gapNote(n, hubs, i), loading = hubs.some(h => h.cells[i].risk === 'loading');
+    html += `<div class="cell k-off merged" style="--c:${i + 2}; --r:2 / span ${hubs.length};"><div class="v"><span class="day">${R.cap(n.name)}, ${R.monthDay(n.ship)}: </span>${esc(g.title)}</div>
+      <div class="r">A box shipped ${n.offset < 2 ? n.name : R.weekday(n.ship)} would arrive <b>${g.arrive}</b>.</div>${loading ? '' : `<div class="r">${esc(g.weather)}</div>`}</div>`;
+  });
+  paint($('nights'), `<div class="grid ${columns > 2 ? 'three' : 'two'}${details.size ? ' opened' : ''}" style="--nights:${nights.length}; --shown:${columns};">${html}</div>${sourceNotes(now).map(s => `<p class="note">${esc(s)}</p>`).join('')}`);
+}
+function detail(h, nights, now, start) {
+  const src = sources(h, now), faaNow = src.faa ? R.faaLines(src.faa, now) : [];
+  return `<div class="about"><a href="https://www.windy.com/?${h.lat},${h.lon},8" target="_blank" rel="noopener">Weather map&nbsp;↗<span class="sr"> of ${h.city}</span></a>${faaNow.length ? `<p>FAA, last checked ${time(faa.at)}: ${esc(faaNow.join('; '))}.</p>` : ''}</div>${nights.map((n, i) => {
+    const c = R.shown(h.cells[i], start.cells[i]);
+    return `<div><h3>${R.cap(n.name)}: ${n.gap ? `no ${n.gap.day} delivery` : c.risk === 'loading' ? 'checking…' : c.missing === 'range' ? 'no forecast yet' : LABEL[c.risk][0].toLowerCase()}</h3>
+      ${c.heldAtStart ? '<p>Every box starts in Houston, and Houston is on hold. The weather here:</p>' : ''}
+      ${c.missing === 'forecast' || c.missing === 'warnings' ? `<p>${esc(c.reason)}.</p>` : ''}${c.sky ? `<p>${weatherLine(c, 0)}.</p>` : ''}
+      ${c.alerts.map(a => `<p><b>${esc(a.event)}</b> ${esc(R.alertWhen(a, now))} (Central).${R.alertRisk(a.event) ? '' : ' Doesn’t affect the call.'}</p>`).join('')}
+      ${c.period ? `<p>Weather Service: ${esc(c.period.text)}</p>` : ''}</div>`;
+  }).join('')}`;
+}
+
+function renderFaa(now) {
+  if (!faa) { paint($('faa'), faa === false ? 'Couldn’t load the last check. Look at the live page before pickup.' : 'Loading…'); return; }
+  const lines = HUBS.map(h => { const e = faa.events.find(x => x.airportId === h.code), notes = e ? R.faaLines(e, now) : []; return notes.length ? `${h.city}: ${notes.join('; ')}.` : ''; }).filter(Boolean);
+  const age = now - faa.at, hours = Math.round(age / (60 * MIN)), old = !(age < FAA_OLD_MS);
+  const ago = !Number.isFinite(age) ? 'We can’t tell how old that is' : hours < 48 ? `That is ${hours} hours old` : `That is ${Math.round(hours / 24)} days old`;
+  paint($('faa'), (lines.length ? `<b>${esc(lines.join(' '))}</b> Last check ${time(faa.at)}.` : `None at the last check${Number.isFinite(age) ? ', ' + time(faa.at) : ''}.`) + (old ? ` <b>${ago}</b>, so look at the live page before pickup.` : ''));
+}
+
+// ---- messages to copy ------------------------------------------------------------------------
+function renderDraft(call) {
+  const el = $('draft');
+  el.hidden = !draft;
+  ['team', 'email'].forEach(k => $(k + '-btn').setAttribute('aria-expanded', String(draft === k)));
+  if (!draft) return;
+  const text = call && (draft === 'team' ? R.teamMessage(call) : R.emailDraft(call)), copy = (id, label, main) => `<button class="btn${main ? ' btn-primary' : ''}" type="button" id="copy-${id}" data-copy="${id}">${label}</button>`;
+  paint(el, `<div class="draft-top"><h2>${draft === 'team' ? 'Team message' : 'Alert email'}</h2><button class="btn" type="button" id="draft-close" aria-label="Close">✕</button></div>`
+    + (!text ? `<p class="msg">${call ? 'No message yet: part of the forecast didn’t load. Press Refresh first.' : 'Still checking the forecast…'}</p>`
+      : draft === 'team' ? `<pre class="msg" id="team-text">${esc(text)}</pre><div class="acts">${copy('team-text', 'Copy message', true)}<span id="copied" role="status"></span></div>`
+      : `<pre class="msg" id="email-subject">${esc(text.subject)}</pre><pre class="msg" id="email-body">${esc(text.body)}</pre><div class="acts">${copy('email-subject', 'Copy subject')}${copy('email-body', 'Copy email', true)}<span id="copied" role="status"></span></div>`));
+}
+function showDraft(kind) {
+  draft = draft === kind ? '' : kind;
+  render();
+  if (draft) $('draft').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+}
+async function copyText(id) {
+  const el = $(id), done = (s) => { const c = $('copied'); if (c) { c.textContent = s; setTimeout(() => { if (c.textContent === s) c.textContent = ''; }, 4000); } };
+  try { await navigator.clipboard.writeText(el.textContent); done('✓ Copied'); return; } catch (e) { /* no permission, or an old browser: select it instead */ }
+  getSelection().selectAllChildren(el);
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+  done(ok ? '✓ Copied' : 'It’s selected: press Ctrl+C to copy');
+}
+
+// ---- a delivery ZIP ---------------------------------------------------------------------------
+const ZIP_KEY = 'last-destination-zip', DAY = 24 * 60 * MIN;
+// the weather at one door isn't a go-ahead to ship: that also takes the airports
+const THERE = { low: 'No weather delays', borderline: 'Delays unlikely', medium: 'Delays possible', high: 'Severe weather', unknown: 'Not checked' };
+async function checkZip() {
+  const zip = $('dest-zip').value.trim(), out = $('zip-result'), say = (s, bad) => { out.innerHTML = `<p${bad ? ' class="err"' : ''} style="margin-top:10px;">${esc(s)}</p>`; };
+  if (!/^\d{5}$/.test(zip)) { say('Enter a 5-digit ZIP.', true); return; }
+  $('zip-btn').disabled = true; say('Checking…');
   try {
-    const cache = JSON.parse(localStorage.getItem(NWS_POINTS_CACHE_KEY) || '{}');
-    return cache[`${lat},${lon}`] || null;
-  } catch(e) { return null; }
-}
-function setCachedForecastUrl(lat, lon, url) {
-  try {
-    const cache = JSON.parse(localStorage.getItem(NWS_POINTS_CACHE_KEY) || '{}');
-    cache[`${lat},${lon}`] = url;
-    localStorage.setItem(NWS_POINTS_CACHE_KEY, JSON.stringify(cache));
-  } catch(e) { /* localStorage may be full or disabled */ }
-}
-
-async function fetchNWSForecast(lat, lon) {
-  // NWS forecast — proactive plain-language forecast that often calls out severe weather
-  // before it triggers a formal watch/warning. Two-step: get the gridpoint, then the forecast.
-  try {
-    let forecastUrl = getCachedForecastUrl(lat, lon);
-    if (!forecastUrl) {
-      const pointResp = await fetchRetry(`https://api.weather.gov/points/${lat},${lon}`, { headers: { 'Accept': 'application/geo+json' } }, 'NWS');
-      const pointData = await pointResp.json();
-      forecastUrl = pointData.properties.forecast;
-      if (!forecastUrl) return null;
-      setCachedForecastUrl(lat, lon, forecastUrl);
-    }
-
-    const fcResp = await fetchRetry(forecastUrl, { headers: { 'Accept': 'application/geo+json' } }, 'NWS');
-    const fcData = await fcResp.json();
-    return fcData.properties.periods || [];
-  } catch(e) {
-    console.error('NWS forecast fetch failed:', e);
-    return null;
-  }
-}
-
-// NWS forecast wording that justifies HIGH risk on its own.
-// These are operationally serious — things that will definitely affect hub sort.
-// "Thunderstorms likely/possible/chance" does NOT belong here — that's an everyday
-// summer forecast in the South and would block shipping all season.
-const NWS_SEVERE_PHRASES = [
-  'severe thunderstorm', 'damaging wind', 'damaging winds',
-  'tornado', 'tornadoes',
-  'large hail',
-  'flash flood',
-  'blizzard', 'ice storm', 'freezing rain', 'heavy snow',
-  'extreme', 'destructive',
-  'hurricane', 'tropical storm', 'high wind warning',
-  'periods of heavy rain'
-];
-
-// Things that should bump to medium (caution) but not high (do not ship).
-// Plain thunderstorms go here — at MEM/SDF/IND in summer, this is most nights.
-const NWS_MODERATE_PHRASES = [
-  'thunderstorm', 'thunderstorms',
-  'gusty winds', 'wind gusts',
-  'snow likely', 'rain likely', 'showers likely',
-  'heavy rain'
-];
-
-function assessNWSForecastRisk(periodText) {
-  if (!periodText) return null;
-  const t = periodText.toLowerCase();
-  if (NWS_SEVERE_PHRASES.some(p => t.includes(p))) return 'high';
-  // Don't escalate plain rain/snow/showers if the forecast describes them as light
-  const isLightWording = t.includes('chance of') || t.includes('slight chance') || t.includes('light rain') || t.includes('light snow') || t.includes('few showers') || t.includes('isolated showers');
-  if (isLightWording && !t.includes('thunderstorm')) return null;
-  if (NWS_MODERATE_PHRASES.some(p => t.includes(p))) return 'medium';
-  return null;
-}
-
-// NWS active alert event types that should force HIGH risk.
-// These are formal warnings/watches issued by NWS — operationally serious.
-// "Special Weather Statement" removed: too broad, NWS issues these for routine summer storms.
-// "Wind Advisory" removed: 25-39 mph sustained, doesn't typically halt hub ops.
-const HIGH_RISK_NWS_EVENTS = [
-  'Tornado Warning', 'Tornado Watch',
-  'Severe Thunderstorm Warning',
-  'Flash Flood Warning',
-  'Winter Storm Warning', 'Blizzard Warning', 'Ice Storm Warning',
-  'Hurricane Warning', 'Tropical Storm Warning',
-  'High Wind Warning',
-  'Extreme Wind Warning',
-  'Freezing Rain Advisory',
-];
-
-// Watches and lower-severity alerts → medium (caution, not stop)
-const MEDIUM_RISK_NWS_EVENTS = [
-  'Severe Thunderstorm Watch',
-  'Flash Flood Watch',
-  'Flood Warning',
-  'Winter Weather Advisory', 'Frost Advisory', 'Freeze Warning',
-  'Dense Fog Advisory',
-  'Wind Advisory',
-  'Special Weather Statement',
-];
-
-function nwsAlertRiskOverride(alerts) {
-  if (!alerts) return null;   // unknown, not 'none'
-  // Returns the highest risk override level from active NWS alerts
-  if (!alerts || alerts.length === 0) return null;
-  for (const a of alerts) {
-    if (HIGH_RISK_NWS_EVENTS.some(e => a.event && a.event.includes(e))) return 'high';
-  }
-  for (const a of alerts) {
-    if (MEDIUM_RISK_NWS_EVENTS.some(e => a.event && a.event.includes(e))) return 'medium';
-  }
-  return null;
-}
-
-let weatherState = {};
-
-async function fetchLocation(loc) {
-  const url = `https://api.openweathermap.org/data/2.5/forecast?lat=${loc.lat}&lon=${loc.lon}&appid=${WEATHER_API_KEY}&units=imperial`;
-  try {
-    // Fetch all three sources in parallel
-    const [resp, nwsAlerts, nwsForecast] = await Promise.all([
-      fetchRetry(url, undefined, 'OpenWeatherMap'),
-      fetchNWSAlerts(loc.lat, loc.lon),
-      fetchNWSForecast(loc.lat, loc.lon)
-    ]);
-    const data = await resp.json();
-    // null from either NWS call means the call failed, not that the sky is clear
-    const degraded = (nwsAlerts === null) || (nwsForecast === null);
-
-    const sortNights = getNext3SortNights(loc.tz);
-    const nwsAlertOverride = nwsAlertRiskOverride(nwsAlerts);
-
-    // Build a map of NWS forecast risks per night by matching period names
-    // NWS periods come labeled like "Tonight", "Tuesday Night", "Wednesday Night", etc.
-    const nwsPeriodByNight = {};
-    if (nwsForecast) {
-      nwsForecast.forEach(period => {
-        const name = (period.name || '').toLowerCase();
-        if (name.includes('night') || name === 'overnight' || name === 'tonight') {
-          // Match this period to a sort night based on its startTime
-          const periodStart = new Date(period.startTime);
-          const periodDateKey = getLocalDateKey(periodStart, loc.tz);
-          nwsPeriodByNight[periodDateKey] = {
-            name: period.name,
-            shortForecast: period.shortForecast,
-            detailedForecast: period.detailedForecast,
-            risk: assessNWSForecastRisk(period.detailedForecast || period.shortForecast)
-          };
-        }
-      });
-    }
-
-    const nights = sortNights.map((dateKey, idx) => {
-      const [y, m, d] = dateKey.split('-').map(Number);
-      const nextDay = new Date(Date.UTC(y, m - 1, d));
-      nextDay.setUTCDate(nextDay.getUTCDate() + 1);
-      const nextKey = `${nextDay.getUTCFullYear()}-${String(nextDay.getUTCMonth() + 1).padStart(2,'0')}-${String(nextDay.getUTCDate()).padStart(2,'0')}`;
-
-      const slots = data.list.filter(item => {
-        const utcDate = new Date(item.dt * 1000);
-        const localHour = getLocalHour(utcDate, loc.tz);
-        const localDate = getLocalDateKey(utcDate, loc.tz);
-        const isLateNight = localDate === dateKey && localHour >= 22;
-        const isEarlyMorning = localDate === nextKey && localHour <= 4;
-        return isLateNight || isEarlyMorning;
-      });
-
-      const nwsPeriod = nwsPeriodByNight[dateKey];
-      const nwsForecastRisk = nwsPeriod ? nwsPeriod.risk : null;
-
-      // Start with OpenWeather assessment
-      let owRisk = 'low', worstDesc = '', maxWind = 0, minVis = 10000, lowTemp = 999;
-      if (slots.length > 0) {
-        slots.forEach(s => {
-          const desc = s.weather[0].description;
-          const wind = s.wind ? s.wind.speed : 0;
-          const vis = s.visibility || 10000;
-          const temp = s.main ? s.main.temp : null;
-          const risk = assessRisk(desc, wind, vis, temp);
-          if (riskRank(risk) > riskRank(owRisk)) { owRisk = risk; worstDesc = desc; }
-          if (wind > maxWind) maxWind = wind;
-          if (vis < minVis) minVis = vis;
-          if (temp !== null && temp < lowTemp) lowTemp = temp;
-        });
-      }
-
-      // Take the HIGHEST risk from any source
-      let finalRisk = owRisk;
-      let appliedOverride = null;
-      let overrideSource = null;
-
-      if (nwsForecastRisk && riskRank(nwsForecastRisk) > riskRank(finalRisk)) {
-        finalRisk = nwsForecastRisk;
-        appliedOverride = nwsForecastRisk;
-        overrideSource = 'NWS forecast';
-      }
-
-      // NWS active alerts only apply to tonight (idx 0)
-      if (idx === 0 && nwsAlertOverride && riskRank(nwsAlertOverride) > riskRank(finalRisk)) {
-        finalRisk = nwsAlertOverride;
-        appliedOverride = nwsAlertOverride;
-        overrideSource = 'NWS active alert';
-      }
-
-      // Pick the description that best matches the call we're making.
-      // If NWS forecast drove the risk, show the NWS short forecast (it's why we're concerned).
-      // Otherwise show the OpenWeather summary.
-      let baseDesc;
-      if (overrideSource === 'NWS forecast' && nwsPeriod && nwsPeriod.shortForecast) {
-        baseDesc = nwsPeriod.shortForecast;
-      } else if (slots.length > 0) {
-        baseDesc = worstDesc || slots[0].weather[0].description;
-      } else if (nwsPeriod) {
-        baseDesc = nwsPeriod.shortForecast;
-      } else {
-        baseDesc = 'no forecast';
-      }
-
-      return {
-        dateKey, idx,
-        risk: finalRisk,
-        desc: baseDesc,
-        wind: Math.round(maxWind),
-        temp: slots[0] ? Math.round(slots[0].main.temp) : null,
-        slots: slots.length,
-        noData: slots.length === 0,
-        nwsOverride: appliedOverride,
-        overrideSource,
-        nwsForecastText: nwsPeriod ? (nwsPeriod.detailedForecast || nwsPeriod.shortForecast) : null,
-        nwsPeriodName: nwsPeriod ? nwsPeriod.name : null
-      };
+    const g = await get(`https://api.openweathermap.org/geo/1.0/zip?zip=${zip},US&appid=${WEATHER_API_KEY}`, OWM), p = { lat: g.lat, lon: g.lon };
+    const [owm, alerts] = await Promise.all([getReadings(p), getAlerts(p).catch(() => null)]);
+    // today, tomorrow and the day tonight's box arrives, on that place's own calendar
+    const now = Date.now(), midnight = Math.floor((now + p.offset) / DAY) * DAY, next = R.shipNights(now)[0], d = next.deliv, arrives = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    const rows = [...new Set([midnight, midnight + DAY, arrives])].map(day => {
+      const c = R.judge({ owm, nws: null, alerts }, { from: day - p.offset, to: day - p.offset + DAY - 60 * MIN }), date = new Date(day);
+      if (day === midnight && c.missing === 'range') return '';   // nothing left of today
+      const name = date.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
+      return `<li class="k-${c.risk}"><p>${day === midnight ? 'Today, ' : day === midnight + DAY ? 'Tomorrow, ' : ''}${name}${day === arrives ? ' (when the next box arrives)' : ''}</p>
+        <div class="v">${c.missing === 'range' ? 'No forecast yet' : icon(c.risk) + THERE[c.risk]}</div>
+        <p>${c.missing === 'range' ? '' : `${c.missing ? esc(c.reason) + '. ' : ''}${weatherLine(c, 15)}.`}${c.alerts.map(a => ` <b>${esc(a.event)}</b> ${esc(R.alertWhen(a, now))} (Central).`).join('')}${day === arrives && c.risk === 'high' ? ` <b>Don’t ship to this ZIP ${next.name}.</b>` : ''}</p></li>`;
     });
-
-    return { id: loc.id, name: loc.name, label: loc.label, tz: loc.tz, hub: !!loc.hub, nights, nwsAlerts: nwsAlerts || [], degraded };
-  } catch(e) {
-    console.error('Fetch error for', loc.id, e);
-    return { id: loc.id, name: loc.name, hub: !!loc.hub, failed: true,
-             reason: (e instanceof ApiError) ? e.reason : (e.message || 'unknown error') };
-  }
+    out.innerHTML = `<div class="days"><b>${esc(g.name || zip)} ${zip}</b><ul>${rows.join('')}</ul></div>`;
+    try { localStorage.setItem(ZIP_KEY, zip); } catch (e) {}
+  } catch (e) {
+    console.error('ZIP check', e);
+    say(e.status === 404 ? 'We can’t find that ZIP. Check the digits.' : `Couldn’t check it: ${e.why || 'something went wrong'}. Try again in a minute.`, true);
+  } finally { $('zip-btn').disabled = false; }
 }
 
-function useDemoData() {
-  const memNights = getNext3SortNights('America/Chicago');
-  const sdfNights = getNext3SortNights('America/Kentucky/Louisville');
-  const indNights = getNext3SortNights('America/Indiana/Indianapolis');
-  return [
-    { id:'mem', name:'Memphis (MEM)', label:'FedEx World Hub', tz:'America/Chicago', hub:true, nights: [
-      { dateKey: memNights[0], idx:0, risk:'high', desc:'thunderstorm with heavy rain', wind:28, temp:62, slots:3 },
-      { dateKey: memNights[1], idx:1, risk:'high', desc:'severe thunderstorms continuing', wind:30, temp:60, slots:3 },
-      { dateKey: memNights[2], idx:2, risk:'low', desc:'clear sky', wind:8, temp:65, slots:3 },
-    ]},
-    { id:'sdf', name:'Louisville (SDF)', label:'UPS Worldport', tz:'America/Kentucky/Louisville', hub:true, nwsAlerts: [
-      { event: 'Severe Thunderstorm Warning', headline: 'Severe Thunderstorms', ends: new Date(Date.now() + 6*60*60*1000).toISOString() },
-      { event: 'Flash Flood Warning', headline: 'Flash Flood', ends: new Date(Date.now() + 8*60*60*1000).toISOString() },
-    ], nights: [
-      { dateKey: sdfNights[0], idx:0, risk:'high', desc:'thunderstorms', wind:18, temp:64, slots:3, nwsOverride: 'high' },
-      { dateKey: sdfNights[1], idx:1, risk:'medium', desc:'rain showers', wind:18, temp:55, slots:3 },
-      { dateKey: sdfNights[2], idx:2, risk:'low', desc:'clear sky', wind:6, temp:60, slots:3 },
-    ]},
-    { id:'ind', name:'Indianapolis (IND)', label:'UPS Secondary Hub', tz:'America/Indiana/Indianapolis', hub:true, nights: [
-      { dateKey: indNights[0], idx:0, risk:'borderline', desc:'overcast clouds', wind:13, temp:50, slots:3 },
-      { dateKey: indNights[1], idx:1, risk:'low', desc:'clear sky', wind:6, temp:54, slots:3 },
-      { dateKey: indNights[2], idx:2, risk:'low', desc:'partly cloudy', wind:8, temp:58, slots:3 },
-    ]},
-    { id:'ord', name:'Chicago (ORD)', label:'Midwest', tz:'America/Chicago', nights:[{ risk:'medium', desc:'light snow', idx:0 }] },
-    { id:'dfw', name:'Dallas (DFW)', label:'South-Central', tz:'America/Chicago', nights:[{ risk:'low', desc:'partly cloudy', idx:0 }] },
-    { id:'atl', name:'Atlanta (ATL)', label:'Southeast', tz:'America/New_York', nights:[{ risk:'low', desc:'clear sky', idx:0 }] },
-    { id:'den', name:'Denver (DEN)', label:'Mountain', tz:'America/Denver', nights:[{ risk:'high', desc:'blizzard conditions', idx:0 }] },
-    { id:'lax', name:'Los Angeles (LAX)', label:'West Coast', tz:'America/Los_Angeles', nights:[{ risk:'low', desc:'clear sky', idx:0 }] },
-    { id:'jfk', name:'New York (JFK)', label:'Northeast', tz:'America/New_York', nights:[{ risk:'medium', desc:'freezing rain', idx:0 }] },
-  ];
+// ---- other cities ------------------------------------------------------------------------------
+function renderCities({ now, nights }) {
+  $('cities').hidden = !citiesOpen;
+  $('cities-btn').textContent = citiesOpen ? 'Hide' : 'Show';
+  $('cities-btn').setAttribute('aria-expanded', String(citiesOpen));
+  if (!citiesOpen) return;
+  paint($('cities'), `<div class="days"><b>${R.cap(nights[0].name)}</b><ul>${OTHER_CITIES.map(p => {
+    const c = R.judge(sources(p, now), R.sortWindow(nights[0].ship, p.tz));
+    if (!c.sky || waiting(p, now)) return `<li><b>${p.city}:</b> ${pending.has(p.id) ? 'Loading…' : 'Didn’t load.'}</li>`;
+    const warnings = c.noWarnings ? 'Storm warnings didn’t load.' : c.alerts.length ? [...new Set(c.alerts.map(a => a.event))].join(', ') + '.' : '';
+    return `<li><b>${p.city}:</b> ${weatherLine(c, 15)}. ${esc(warnings)}${c.period ? `<p>${esc(c.period.text)}</p>` : ''}</li>`;
+  }).join('')}</ul></div>`);
+}
+function showCities() {
+  citiesOpen = !citiesOpen;
+  if (citiesOpen) OTHER_CITIES.filter(p => !pending.has(p.id)).forEach(loadPlace);
+  render();
 }
 
-function renderHub(hub) {
-  const container = document.getElementById('nights-' + hub.id);
-  container.innerHTML = '';
-
-  // Say so on the card itself when the NWS half of the assessment is missing,
-  // so a green row is never mistaken for "checked against warnings".
-  if (hub.degraded) {
-    const warn = document.createElement('div');
-    warn.style.cssText = 'background:var(--med-bg); border-left:3px solid var(--med-dot); padding:8px 10px; margin-bottom:10px; font-size:12px; border-radius:6px; color:var(--med-fg);';
-    warn.innerHTML = '<strong>OpenWeatherMap only.</strong> NWS alerts/forecast did not load, so warnings are not reflected here.';
-    container.appendChild(warn);
-  }
-
-  // Show active NWS alerts at the top of the card if present
-  if (hub.nwsAlerts && hub.nwsAlerts.length > 0) {
-    const alertBanner = document.createElement('div');
-    alertBanner.style.cssText = 'background:var(--high-bg); border-left: 3px solid var(--high-fg); padding: 8px 10px; margin-bottom: 10px; font-size: 12px; border-radius: 4px;';
-    const alertTitles = hub.nwsAlerts.slice(0, 3).map(a => `<div style="margin-bottom: 2px;"><strong style="color:var(--high-fg)">⚠ ${a.event}</strong>${a.ends ? ` <span style="color:var(--text-muted)">until ${new Date(a.ends).toLocaleString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: hub.tz })}</span>` : ''}</div>`).join('');
-    alertBanner.innerHTML = '<div style="font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--high-fg); font-weight: 500; margin-bottom: 4px;">NWS Active Alerts</div>' + alertTitles;
-    container.appendChild(alertBanner);
-  }
-
-  hub.nights.forEach((night, idx) => {
-    const labels = nightLabel(night.dateKey || '', idx);
-    const overrideTag = night.nwsOverride ? ` <span style="color:var(--high-fg); font-size:11px; font-weight:500;">(${night.overrideSource})</span>` : '';
-    const detailId = `detail-${hub.id}-${idx}`;
-
-    const row = document.createElement('div');
-    row.className = 'night-row';
-    row.style.cursor = 'pointer';
-    row.style.transition = 'background 0.15s';
-    row.dataset.detailId = detailId;
-    row.innerHTML = `
-      <div class="night-label">
-        <strong>${labels.primary}</strong>
-        ${labels.secondary ? `<div class="date">${labels.secondary}</div>` : ''}
-      </div>
-      <div class="night-desc">${night.noData ? '<em>no forecast yet</em>' : night.desc}${night.wind > 15 ? ` &middot; ${night.wind} mph` : ''}${overrideTag}</div>
-      <span class="${riskClass(night.risk)}">${riskLabel(night.risk)}</span>
-      <span class="expand-arrow" style="color:var(--text-faint); font-size:10px; margin-left:6px; transition: transform 0.2s; display:inline-block;">▼</span>
-    `;
-    row.onmouseenter = () => { row.style.background = 'var(--surface-2)'; };
-    row.onmouseleave = () => { row.style.background = ''; };
-    container.appendChild(row);
-
-    // Build the detail panel (hidden by default)
-    const detail = document.createElement('div');
-    detail.id = detailId;
-    detail.style.cssText = 'display:none; background:var(--surface-2); border-radius:6px; padding: 12px; margin: 4px 0 10px; font-size: 12px; line-height: 1.6;';
-
-    let detailHTML = '';
-
-    // Risk reasoning
-    detailHTML += `<div style="margin-bottom: 10px;"><span style="font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-faint); font-weight:500;">Risk assessment</span><div style="margin-top:4px;"><strong>${riskLabel(night.risk)}</strong>${night.overrideSource ? ' — driven by ' + night.overrideSource : ''}</div></div>`;
-
-    // Conditions detail
-    detailHTML += `<div style="margin-bottom: 10px;"><span style="font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-faint); font-weight:500;">Conditions (10pm-4am window)</span>`;
-    if (night.noData) {
-      detailHTML += `<div style="margin-top:4px; color:var(--text-faint);">No forecast data available yet for this night.</div>`;
-    } else {
-      detailHTML += `<div style="margin-top:4px;">`;
-      detailHTML += `<div>Forecast: <span style="text-transform:capitalize">${night.desc}</span></div>`;
-      if (night.wind !== null && night.wind !== undefined) detailHTML += `<div>Max wind: ${night.wind} mph</div>`;
-      if (night.temp !== null && night.temp !== undefined) detailHTML += `<div>Low temp: ${night.temp}°F</div>`;
-      if (night.slots) detailHTML += `<div>Forecast periods sampled: ${night.slots}</div>`;
-      detailHTML += `</div>`;
-    }
-    detailHTML += `</div>`;
-
-    // NWS forecast text (always show if available, not just on override)
-    if (night.nwsForecastText) {
-      detailHTML += `<div style="margin-bottom: 10px;"><span style="font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-faint); font-weight:500;">NWS forecast${night.nwsPeriodName ? ' — ' + night.nwsPeriodName : ''}</span><div style="margin-top:4px; padding: 8px 10px; background:var(--surface); border-radius:4px; border-left: 3px solid var(--med-bd);">${night.nwsForecastText}</div></div>`;
-    }
-
-    // Active NWS alerts (only relevant for tonight, idx 0)
-    if (idx === 0 && hub.nwsAlerts && hub.nwsAlerts.length > 0) {
-      detailHTML += `<div style="margin-bottom: 4px;"><span style="font-size:10px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-faint); font-weight:500;">Active alerts at this hub</span>`;
-      hub.nwsAlerts.forEach(a => {
-        detailHTML += `<div style="margin-top:6px; padding: 8px 10px; background:var(--high-bg); border-radius:4px; border-left: 3px solid var(--high-fg);">`;
-        detailHTML += `<div style="font-weight:500; color:var(--high-fg);">${a.event}</div>`;
-        if (a.headline) detailHTML += `<div style="margin-top:2px; color:var(--high-fg);">${a.headline}</div>`;
-        if (a.ends) detailHTML += `<div style="margin-top:4px; color:var(--text-muted); font-size:11px;">In effect until ${new Date(a.ends).toLocaleString('en-US', { weekday:'short', hour:'numeric', minute:'2-digit', timeZone: hub.tz })}</div>`;
-        detailHTML += `</div>`;
-      });
-      detailHTML += `</div>`;
-    }
-
-    detail.innerHTML = detailHTML;
-    container.appendChild(detail);
-
-    // Wire up the click toggle
-    row.onclick = () => {
-      const isOpen = detail.style.display === 'block';
-      detail.style.display = isOpen ? 'none' : 'block';
-      const arrow = row.querySelector('.expand-arrow');
-      if (arrow) arrow.style.transform = isOpen ? '' : 'rotate(180deg)';
-    };
-  });
-}
-
-function renderRegions(results) {
-  const regions = results.filter(r => !r.hub);
-  const list = document.getElementById('regions-list');
-  list.innerHTML = '';
-  regions.forEach(r => {
-    const tonight = r.nights[0] || { desc: 'no data', wind: 0 };
-    const nwsText = tonight.nwsForecastText || '';
-    const nwsPeriodName = tonight.nwsPeriodName || '';
-    const row = document.createElement('div');
-    row.style.cssText = 'padding: 12px 0; border-bottom: 1px solid var(--border-2);';
-    row.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
-        <div>
-          <span style="font-weight: 500; color: var(--text); font-size: 13px;">${r.name}</span>
-          <span style="color: var(--text-faint); font-size: 12px; margin-left: 6px;">&mdash; ${r.label}</span>
-        </div>
-        <span style="font-size: 12px; color: var(--text-muted); text-transform: capitalize;">${tonight.desc}${tonight.wind > 15 ? ' &middot; ' + tonight.wind + ' mph' : ''}${tonight.temp !== null && tonight.temp !== undefined ? ' &middot; ' + tonight.temp + '&deg;F' : ''}</span>
-      </div>
-      ${nwsText ? `<div style="font-size: 12px; color: var(--text-muted); line-height: 1.4; padding-right: 8px;"><span style="font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 500;">${nwsPeriodName ? 'NWS — ' + nwsPeriodName : 'NWS'}:</span> ${nwsText}</div>` : ''}
-    `;
-    // Remove border from last row
-    list.appendChild(row);
-  });
-  // Strip the last border
-  if (list.lastChild) list.lastChild.style.borderBottom = 'none';
-}
-
-function findFirstShippableNight(hub) {
-  // "Shippable" = low or borderline (not medium or high)
-  for (let i = 0; i < hub.nights.length; i++) {
-    if (hub.nights[i].risk === 'low' || hub.nights[i].risk === 'borderline') return i;
-  }
-  return -1;
-}
-
-function renderRecommendation(results) {
-  const hubs = results.filter(r => r.hub);
-  const recBox = document.getElementById('recommendation');
-  if (hubs.length === 0) { recBox.innerHTML = '<div class="rec-text">No hub data available.</div>'; return; }
-
-  const lines = [];
-  let actionLine = '';
-  let anyDelay = false;
-
-  hubs.forEach(hub => {
-    const tonight = hub.nights[0];
-    const firstShippable = findFirstShippableNight(hub);
-    const labels0 = nightLabel(tonight.dateKey || '', 0);
-
-    if (tonight.risk === 'high') {
-      anyDelay = true;
-      if (firstShippable === -1) {
-        lines.push(`<strong>${hub.name}:</strong> Hold all next-day air. Severe weather forecast through the next 3 sort windows. Consider 2-day or ground for clinically appropriate shipments.`);
-      } else if (firstShippable === 1) {
-        lines.push(`<strong>${hub.name}:</strong> Hold tonight's next-day air. Ship tomorrow night for delivery the day after — patients should expect a 1-day delay.`);
-      } else if (firstShippable === 2) {
-        lines.push(`<strong>${hub.name}:</strong> Hold tonight AND tomorrow night's next-day air. Plan to ship the night after — patients should expect a 2-day delay.`);
-      }
-    } else if (tonight.risk === 'medium') {
-      lines.push(`<strong>${hub.name}:</strong> Use caution tonight (${tonight.desc}). Delays possible. Ship time-sensitive shipments only and notify patients proactively.`);
-    } else if (tonight.risk === 'borderline') {
-      lines.push(`<strong>${hub.name}:</strong> Conditions are borderline tonight (${tonight.desc}) but acceptable. Ship as planned and monitor for changes.`);
-    } else {
-      lines.push(`<strong>${hub.name}:</strong> Clear to ship tonight.`);
-    }
-  });
-
-  // Build top-line action + overall status (drives the hero's flood color)
-  const hubsHoldingTonight = hubs.filter(h => h.nights[0].risk === 'high');
-  const hubsCautionTonight = hubs.filter(h => h.nights[0].risk === 'medium');
-  const hubsBorderlineTonight = hubs.filter(h => h.nights[0].risk === 'borderline');
-  let status;
-  if (hubsHoldingTonight.length === hubs.length) {
-    status = 'high';
-    actionLine = `<div class="rec-action">Hold next-day air at all hubs tonight.</div>`;
-  } else if (hubsHoldingTonight.length > 0) {
-    status = 'high';
-    actionLine = `<div class="rec-action">Hold next-day air through ${hubsHoldingTonight.map(h=>h.name).join(' and ')} tonight.</div>`;
-  } else if (hubsCautionTonight.length > 0) {
-    status = 'medium';
-    actionLine = `<div class="rec-action">Ship with caution tonight.</div>`;
-  } else if (hubsBorderlineTonight.length > 0) {
-    status = 'borderline';
-    actionLine = `<div class="rec-action">Ship tonight with monitoring.</div>`;
-  } else {
-    status = 'low';
-    actionLine = `<div class="rec-action">Clear to ship tonight at all hubs.</div>`;
-  }
-
-  const hero = document.getElementById('hero');
-  if (hero) hero.className = 'hero status-' + status;
-  recBox.innerHTML = actionLine + '<div class="rec-text">' + lines.map(l => '<div>' + l + '</div>').join('') + '</div>';
-}
-
-function renderAlertBar(results) {
-  const hubsHoldingTonight = results.filter(r => r.hub && r.nights[0] && r.nights[0].risk === 'high');
-  const hubsCautionTonight = results.filter(r => r.hub && r.nights[0] && r.nights[0].risk === 'medium');
-  const bar = document.getElementById('alert-bar');
-  if (hubsHoldingTonight.length > 0) {
-    bar.className = 'alert-bar';
-    document.getElementById('alert-text').textContent = `Severe weather alert: ${hubsHoldingTonight.map(r=>r.name).join(', ')} — hold tonight's next-day air sort`;
-    bar.style.display = 'flex';
-  } else if (hubsCautionTonight.length > 0) {
-    bar.className = 'alert-bar warning';
-    document.getElementById('alert-text').textContent = `Weather advisory: ${hubsCautionTonight.map(r=>r.name).join(', ')} — delays possible tonight`;
-    bar.style.display = 'flex';
-  } else {
-    bar.style.display = 'none';
-  }
-}
-
-function buildEmailContent(results) {
-  const today = new Date().toLocaleDateString('en-US', { weekday:'long', month:'long', day:'numeric' });
-  const hubs = results.filter(r => r.hub);
-  const hubsHolding = hubs.filter(h => h.nights[0].risk === 'high');
-  const hubsCaution = hubs.filter(h => h.nights[0].risk === 'medium');
-
-  let subject, body;
-
-  if (hubsHolding.length > 0) {
-    // Find latest "first shippable" across affected hubs to set patient impact
-    let latestShippableIdx = 0;
-    let allBlocked = false;
-    hubsHolding.forEach(h => {
-      const idx = findFirstShippableNight(h);
-      if (idx === -1) allBlocked = true;
-      else if (idx > latestShippableIdx) latestShippableIdx = idx;
-    });
-
-    let impactPhrase;
-    if (allBlocked) impactPhrase = 'Multi-day delay expected — no clear sort window in 3-day forecast.';
-    else if (latestShippableIdx === 1) impactPhrase = 'Patient delivery delayed by 1 day.';
-    else if (latestShippableIdx === 2) impactPhrase = 'Patient delivery delayed by 2 days.';
-    else impactPhrase = 'Standard delivery timing.';
-
-    subject = `Heads up: holding next-day air tonight — ${hubsHolding.map(r=>r.name).join(', ')}`;
-    body = `Quick update — forecasted severe weather overnight at ${hubsHolding.map(r=>r.name).join(' and ')}.\n\nWe're holding tonight's next-day air shipments to avoid hub delays. ${impactPhrase}\n\nWill share another update if the picture changes. Reach out with any questions.`;
-
-  } else if (hubsCaution.length > 0) {
-    subject = `Heads up: weather advisory tonight — ${hubsCaution.map(r=>r.name).join(', ')}`;
-    body = `Quick update — possible weather delays overnight at ${hubsCaution.map(r=>r.name).join(' and ')}.\n\nShipments are going out, but some packages may run behind. We're monitoring and will adjust if conditions worsen.\n\nWill share another update if the picture changes.`;
-
-  } else {
-    subject = `Update: clear to ship tonight — ${today}`;
-    body = `Quick update — overnight conditions look clear at all hubs. Standard operations tonight.`;
-  }
-
-  return { subject, body };
-}
-
-function showStatus(msg, type) {
-  const el = document.getElementById('status-msg');
-  el.textContent = msg;
-  el.className = 'status-msg status-' + type;
-  el.style.display = 'block';
-}
-
-function generateTeamMessage() {
-  const results = Object.values(weatherState);
-  if (results.length === 0) { showStatus('Load weather data first.', 'err'); return; }
-
-  const hubs = results.filter(r => r.hub);
-  const highRiskHubs = hubs.filter(h => h.nights[0] && h.nights[0].risk === 'high');
-  const cautionHubs = hubs.filter(h => h.nights[0] && h.nights[0].risk === 'medium');
-
-  let msg;
-
-  if (highRiskHubs.length > 0) {
-    // Find the first shippable night across the worst-case hub
-    // Use the hub with the latest "first shippable" night so we don't underpromise
-    let latestShippableIdx = 0;
-    highRiskHubs.forEach(h => {
-      const idx = findFirstShippableNight(h);
-      if (idx > latestShippableIdx) latestShippableIdx = idx;
-    });
-
-    let shipDayPhrase;
-    if (latestShippableIdx === -1) {
-      shipDayPhrase = 'as soon as conditions clear (currently no clear night in the 3-day forecast)';
-    } else if (latestShippableIdx === 1) {
-      // Tomorrow night's sort = Wednesday delivery
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      const dayAfter = new Date();
-      dayAfter.setDate(dayAfter.getDate() + 2);
-      shipDayPhrase = `tomorrow (${tomorrow.toLocaleDateString('en-US', { weekday: 'long' })}) for delivery ${dayAfter.toLocaleDateString('en-US', { weekday: 'long' })}`;
-    } else if (latestShippableIdx === 2) {
-      const inTwoDays = new Date();
-      inTwoDays.setDate(inTwoDays.getDate() + 2);
-      const inThreeDays = new Date();
-      inThreeDays.setDate(inThreeDays.getDate() + 3);
-      shipDayPhrase = `${inTwoDays.toLocaleDateString('en-US', { weekday: 'long' })} for delivery ${inThreeDays.toLocaleDateString('en-US', { weekday: 'long' })}`;
-    }
-
-    msg = `Team,\n\nDue to forecasted severe weather overnight at ${highRiskHubs.map(h => h.name).join(' and ')}, we are holding next-day air shipments today to avoid hub delays.\n\nPlease schedule deliveries to ship ${shipDayPhrase} whenever possible.\n\nThanks`;
-  } else {
-    msg = `Team,\n\nNo shipping concerns tonight — overnight conditions at all hubs look acceptable for next-day air. Standard operations.\n\nThanks`;
-  }
-
-  document.getElementById('team-body').textContent = msg;
-  document.getElementById('team-output').style.display = 'block';
-  document.getElementById('team-copy-status').textContent = '';
-  document.getElementById('team-output').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function copyTeamMessage() {
-  const text = document.getElementById('team-body').textContent;
-  const status = document.getElementById('team-copy-status');
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(text).then(() => {
-      status.textContent = '✓ Message copied to clipboard';
-      setTimeout(() => { status.textContent = ''; }, 2500);
-    }).catch(() => {
-      const ta = document.createElement('textarea');
-      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
-      document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); status.textContent = '✓ Message copied'; setTimeout(() => { status.textContent = ''; }, 2500); }
-      catch(e) { status.textContent = 'Could not copy — select the text manually'; }
-      document.body.removeChild(ta);
-    });
-  }
-}
-
-function generateEmailText() {
-  const results = Object.values(weatherState);
-  if (results.length === 0) { showStatus('Load weather data first.', 'err'); return; }
-  const { subject, body } = buildEmailContent(results);
-  document.getElementById('email-subject').textContent = subject;
-  document.getElementById('email-body').textContent = body;
-  document.getElementById('email-output').style.display = 'block';
-  document.getElementById('copy-status').textContent = '';
-  document.getElementById('email-output').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-function copyEmailField(field) {
-  const el = document.getElementById('email-' + field);
-  const text = el.textContent;
-  const status = document.getElementById('copy-status');
-  if (navigator.clipboard) {
-    navigator.clipboard.writeText(text).then(() => {
-      status.textContent = '✓ ' + field.charAt(0).toUpperCase() + field.slice(1) + ' copied to clipboard';
-      setTimeout(() => { status.textContent = ''; }, 2500);
-    }).catch(() => fallbackCopy(text, field, status));
-  } else {
-    fallbackCopy(text, field, status);
-  }
-}
-
-function fallbackCopy(text, field, status) {
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.position = 'fixed';
-  ta.style.left = '-9999px';
-  document.body.appendChild(ta);
-  ta.select();
-  try { document.execCommand('copy'); status.textContent = '✓ ' + field.charAt(0).toUpperCase() + field.slice(1) + ' copied'; setTimeout(() => { status.textContent = ''; }, 2500); }
-  catch(e) { status.textContent = 'Could not copy — select the text manually'; }
-  document.body.removeChild(ta);
-}
-
-// =============================================================================
-// FAA DELAYS - airports we care about (matches our hub list)
-// =============================================================================
-const HUB_AIRPORTS = ['IAH', 'MEM', 'SDF', 'IND'];
-const HUB_NAMES = { 'IAH': 'Houston (IAH)', 'MEM': 'Memphis (MEM)', 'SDF': 'Louisville (SDF)', 'IND': 'Indianapolis (IND)' };
-
-async function fetchFAADelays() {
-  // The FAA endpoint blocks browser CORS, so we proxy via a GitHub Action
-  // that writes data/faa-events.json every 10 minutes.
-  // Cache-bust the URL so we always get the freshest version.
-  try {
-    const resp = await fetch('data/faa-events.json?_=' + Date.now());
-    if (!resp.ok) return null;
-    const events = await resp.json();
-    let timestamp = null;
-    try {
-      const tsResp = await fetch('data/faa-events.timestamp?_=' + Date.now());
-      if (tsResp.ok) timestamp = (await tsResp.text()).trim();
-    } catch(e) { /* sidecar optional */ }
-    return { events, timestamp };
-  } catch(e) {
-    console.error('FAA fetch failed:', e);
-    return null;
-  }
-}
-
-function formatMinutes(mins) {
-  if (!mins && mins !== 0) return null;
-  const m = parseInt(mins, 10);
-  if (isNaN(m)) return null;
-  if (m < 60) return m + ' min';
-  const h = Math.floor(m / 60);
-  const r = m % 60;
-  return r > 0 ? `${h}h ${r}m` : `${h}h`;
-}
-
-function formatTimeRange(start, end, hubTz) {
-  if (!start) return '';
-  const tz = hubTz || 'America/New_York';
-  const s = new Date(start);
-  const e = end ? new Date(end) : null;
-  const fmt = { hour: 'numeric', minute: '2-digit', timeZone: tz, timeZoneName: 'short' };
-  if (e) {
-    const sFmt = { hour: 'numeric', minute: '2-digit', timeZone: tz };
-    return `${s.toLocaleString('en-US', sFmt)} – ${e.toLocaleString('en-US', fmt)}`;
-  }
-  return s.toLocaleString('en-US', fmt);
-}
-
-function renderFAADelays(result) {
-  const list = document.getElementById('faa-delays-list');
-  if (!list) return;
-
-  if (!result || !result.events) {
-    list.innerHTML = `<div style="font-size: 13px; color: var(--text-faint); padding: 8px 0;">FAA data not yet available — the proxy may still be initializing. Check the <a href="https://nasstatus.faa.gov/" target="_blank" rel="noopener" style="color:var(--brand);">FAA National Status</a> dashboard directly in the meantime.</div>`;
-    return;
-  }
-
-  const allEvents = result.events;
-  const timestamp = result.timestamp;
-
-  const hubTz = { 'MEM': 'America/Chicago', 'SDF': 'America/Kentucky/Louisville', 'IND': 'America/Indiana/Indianapolis' };
-  const hubEvents = HUB_AIRPORTS.map(code => {
-    const event = (allEvents || []).find(e => e.airportId === code);
-    return { code, event: event || null };
-  });
-
-  let html = '<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;">';
-
-  hubEvents.forEach(({ code, event }) => {
-    const name = HUB_NAMES[code];
-    const tz = hubTz[code];
-    let body = '';
-    let borderColor = 'var(--border)';
-    let bgColor = 'var(--surface-2)';
-
-    if (!event) {
-      body = `<div style="font-size: 12px; color: var(--low-fg);"><strong>No active delays</strong></div>`;
-      borderColor = 'var(--low-bd)';
-      bgColor = 'var(--low-bg)';
-    } else {
-      const items = [];
-
-      if (event.groundStop) {
-        const gs = event.groundStop;
-        const reason = gs.impactingCondition || 'unspecified';
-        const range = formatTimeRange(gs.startTime, gs.endTime, tz);
-        items.push(`<div style="background:var(--high-bg); border-radius:4px; padding: 6px 8px;"><div style="font-size: 11px; font-weight:500; color:var(--high-fg); text-transform: uppercase; letter-spacing: 0.04em;">⛔ Ground Stop</div><div style="font-size: 12px; color:var(--text-muted); margin-top:2px;">Reason: ${reason}</div><div style="font-size: 11px; color:var(--text-muted); margin-top:2px;">${range}</div></div>`);
-        borderColor = 'var(--high-bd)';
-        bgColor = 'var(--surface)';
-      }
-
-      if (event.groundDelay) {
-        const gd = event.groundDelay;
-        const reason = gd.impactingCondition || 'unspecified';
-        const avg = formatMinutes(gd.avgDelay);
-        const max = formatMinutes(gd.maxDelay);
-        const range = formatTimeRange(gd.startTime, gd.endTime, tz);
-        items.push(`<div style="background:var(--med-bg); border-radius:4px; padding: 6px 8px;"><div style="font-size: 11px; font-weight:500; color:var(--med-fg); text-transform: uppercase; letter-spacing: 0.04em;">⚠ Ground Delay Program</div><div style="font-size: 12px; color:var(--text-muted); margin-top:2px;">Reason: ${reason}</div><div style="font-size: 12px; color:var(--text-muted);">Avg: <strong>${avg || '—'}</strong>${max ? ', max ' + max : ''}</div><div style="font-size: 11px; color:var(--text-muted); margin-top:2px;">${range}</div></div>`);
-        if (borderColor === 'var(--border)') { borderColor = 'var(--med-bd)'; bgColor = 'var(--surface)'; }
-      }
-
-      if (event.departureDelay) {
-        const dd = event.departureDelay;
-        const reason = dd.reason || 'unspecified';
-        const avg = formatMinutes(dd.averageDelay);
-        const trend = dd.trend ? ` (${dd.trend})` : '';
-        items.push(`<div style="background:var(--med-bg); border-radius:4px; padding: 6px 8px;"><div style="font-size: 11px; font-weight:500; color:var(--med-fg); text-transform: uppercase; letter-spacing: 0.04em;">↗ Departure Delays</div><div style="font-size: 12px; color:var(--text-muted); margin-top:2px;">${reason}</div><div style="font-size: 12px; color:var(--text-muted);">Avg: <strong>${avg || '—'}</strong>${trend}</div></div>`);
-        if (borderColor === 'var(--border)') { borderColor = 'var(--med-bd)'; bgColor = 'var(--surface)'; }
-      }
-
-      if (items.length === 0) {
-        body = `<div style="font-size: 12px; color: var(--low-fg);"><strong>No active delays</strong></div>`;
-        borderColor = 'var(--low-bd)';
-        bgColor = 'var(--low-bg)';
-      } else {
-        body = items.join('');
-      }
-    }
-
-    html += `<div style="background: ${bgColor}; border: 1px solid ${borderColor}; border-radius: 8px; padding: 10px;"><div style="font-size: 13px; font-weight: 500; color: var(--text); margin-bottom: 6px;">${name}</div>${body}</div>`;
-  });
-
-  html += '</div>';
-  if (timestamp) {
-    // The committed timestamp now marks when the delay data last *changed*
-    // (the workflow only commits on a real change), so this can span hours or
-    // days during quiet periods — format it accordingly.
-    const mins = Math.round((Date.now() - new Date(timestamp).getTime()) / 60000);
-    let agoText;
-    if (mins < 1) agoText = 'just now';
-    else if (mins < 60) agoText = `${mins} minute${mins === 1 ? '' : 's'} ago`;
-    else if (mins < 1440) { const h = Math.round(mins / 60); agoText = `${h} hour${h === 1 ? '' : 's'} ago`; }
-    else { const d = Math.round(mins / 1440); agoText = `${d} day${d === 1 ? '' : 's'} ago`; }
-    html += `<div style="font-size: 10px; color: var(--text-faint); margin-top: 8px; text-align: right;">FAA delay status last changed ${agoText} &middot; checked every 10 min</div>`;
-  }
-  list.innerHTML = html;
-}
-
-// =============================================================================
-// NHC TROPICAL OUTLOOK — active storms + 7-day formation chances
-// (proxied via a 6-hourly GitHub Action, same pattern as the FAA feed)
-// =============================================================================
-async function fetchNHCOutlook() {
-  try {
-    const resp = await fetch('data/nhc-outlook.json?_=' + Date.now());
-    if (!resp.ok) return null;
-    const data = await resp.json();
-    let timestamp = null;
-    try {
-      const tsResp = await fetch('data/nhc-outlook.timestamp?_=' + Date.now());
-      if (tsResp.ok) timestamp = (await tsResp.text()).trim();
-    } catch(e) { /* sidecar optional */ }
-    return { data, timestamp };
-  } catch(e) {
-    console.error('NHC fetch failed:', e);
-    return null;
-  }
-}
-
-function agoText(timestamp) {
-  const mins = Math.round((Date.now() - new Date(timestamp).getTime()) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} minute${mins === 1 ? '' : 's'} ago`;
-  if (mins < 1440) { const h = Math.round(mins / 60); return `${h} hour${h === 1 ? '' : 's'} ago`; }
-  const d = Math.round(mins / 1440); return `${d} day${d === 1 ? '' : 's'} ago`;
-}
-
-function renderNHCOutlook(result) {
-  const el = document.getElementById('nhc-outlook');
-  const card = document.getElementById('nhc-card');
-  if (!el) return;
-  if (!result || !result.data) {
-    if (card) card.className = 'card card--muted';
-    el.innerHTML = `<div style="font-size: 13px; color: var(--text-faint); padding: 4px 0;">Tropical data not yet available — check <a href="https://www.nhc.noaa.gov/" target="_blank" rel="noopener" style="color:var(--brand);">nhc.noaa.gov</a> directly.</div>`;
-    return;
-  }
-  const { storms = [], outlooks = [] } = result.data;
-
-  // Flood the whole card with the tropical status color (mirrors the hero):
-  // red if a hurricane is active or formation is likely, amber for storms or
-  // a watched disturbance, green when the tropics are quiet.
-  const maxChance = Math.max(0, ...outlooks.flatMap(o => (o.areas || []).map(a => a.chance7day || 0)));
-  const anyHurricane = storms.some(s => /hurricane/i.test(s.classification || ''));
-  const status = (anyHurricane || maxChance >= 60) ? 'high'
-               : (storms.length > 0 || maxChance >= 30) ? 'medium'
-               : 'low';
-  if (card) card.className = 'card status-' + status;
-
-  let html = '';
-
-  if (storms.length > 0) {
-    html += '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">';
-    storms.forEach(s => {
-      const isHurricane = /hurricane/i.test(s.classification || '');
-      const cls = isHurricane ? 'badge badge-high' : 'badge badge-medium';
-      const wind = s.windMph ? ` · ${s.windMph} mph` : '';
-      html += `<span class="${cls}">⚠ ${s.classification} ${s.name} (${s.basin}${wind})</span>`;
-    });
-    html += '</div>';
-  }
-
-  const lines = [];
-  outlooks.forEach(o => {
-    if (!o.areas || o.areas.length === 0) return;
-    const maxChance = Math.max(...o.areas.map(a => a.chance7day));
-    const watched = o.areas.filter(a => a.chance7day > 0).length;
-    if (watched === 0) return;
-    const dot = maxChance >= 60 ? 'dot-high' : maxChance >= 30 ? 'dot-medium' : 'dot-low';
-    lines.push(`<div style="display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0;"><span class="dot ${dot}"></span><span><strong>${o.basin}:</strong> ${watched} disturbance${watched === 1 ? '' : 's'} being watched — highest 7-day formation chance <strong>${maxChance}%</strong></span></div>`);
-  });
-  html += lines.join('');
-
-  if (storms.length === 0 && lines.length === 0) {
-    html += `<div style="font-size: 13px; color: var(--low-fg); padding: 4px 0;"><strong>No active tropical systems</strong> — and no formation expected through the next 7 days.</div>`;
-  }
-
-  if (result.timestamp) {
-    html += `<div style="font-size: 10px; color: var(--text-faint); margin-top: 8px; text-align: right;">Outlook last changed ${agoText(result.timestamp)} &middot; checked every 6 hours</div>`;
-  }
-  el.innerHTML = html;
-}
-
-// =============================================================================
-// DESTINATION LOOKUP — check delivery-side weather by ZIP
-// =============================================================================
-const DEST_ZIP_KEY = 'last-destination-zip';
-
-async function geocodeZip(zip) {
-  // OpenWeatherMap ZIP geocoding (US)
-  const r = await fetch(`https://api.openweathermap.org/geo/1.0/zip?zip=${zip},US&appid=${WEATHER_API_KEY}`);
-  if (!r.ok) throw new Error('ZIP not found');
-  const d = await r.json();
-  if (d.lat == null || d.lon == null) throw new Error('ZIP not found');
-  return { name: d.name || zip, lat: d.lat, lon: d.lon };
-}
-
-async function fetchDestination(loc) {
-  const url = `https://api.openweathermap.org/data/2.5/forecast?lat=${loc.lat}&lon=${loc.lon}&appid=${WEATHER_API_KEY}&units=imperial`;
-  const [resp, alerts] = await Promise.all([fetch(url), fetchNWSAlerts(loc.lat, loc.lon)]);
-  if (!resp.ok) throw new Error('forecast unavailable');
-  const data = await resp.json();
-  // Bucket the 3-hourly forecast into the destination's local calendar days
-  // (today / tomorrow) using the city's UTC offset, and keep the worst risk.
-  const offset = (data.city && data.city.timezone) || 0; // seconds
-  const nowLocalDay = Math.floor((Date.now() / 1000 + offset) / 86400);
-  const days = {};
-  (data.list || []).forEach(item => {
-    const di = Math.floor((item.dt + offset) / 86400) - nowLocalDay; // 0=today, 1=tomorrow
-    if (di < 0 || di > 1) return;
-    const desc = item.weather[0].description;
-    const wind = item.wind ? item.wind.speed : 0;
-    const vis = item.visibility || 10000;
-    const temp = item.main ? item.main.temp : null;
-    const risk = assessRisk(desc, wind, vis, temp);
-    const cur = days[di] || { risk: 'low', desc: '', wind: 0, temp: null };
-    if (riskRank(risk) > riskRank(cur.risk)) { cur.risk = risk; cur.desc = desc; }
-    if (wind > cur.wind) cur.wind = Math.round(wind);
-    if (temp != null && (cur.temp == null || temp < cur.temp)) cur.temp = Math.round(temp);
-    days[di] = cur;
-  });
-  return { days, alerts };
-}
-
-function renderDestination(loc, result) {
-  const el = document.getElementById('dest-result');
-  const labels = ['Today', 'Tomorrow'];
-  let rows = '';
-  for (let i = 0; i < 2; i++) {
-    const d = result.days[i];
-    if (!d) {
-      rows += `<div class="night-row"><div class="night-label"><strong>${labels[i]}</strong></div><div class="night-desc"><em>no forecast</em></div><span class="badge badge-loading">—</span></div>`;
-      continue;
-    }
-    const extra = (d.wind > 15 ? ` &middot; ${d.wind} mph` : '') + (d.temp != null ? ` &middot; ${d.temp}°F` : '');
-    rows += `<div class="night-row">
-      <div class="night-label"><strong>${labels[i]}</strong></div>
-      <div class="night-desc">${d.desc}${extra}</div>
-      <span class="${riskClass(d.risk)}">${riskLabel(d.risk)}</span>
-    </div>`;
-  }
-  let alertsHtml = '';
-  if (result.alerts && result.alerts.length > 0) {
-    alertsHtml = '<div style="margin-top:10px;">' + result.alerts.slice(0, 3).map(a =>
-      `<div style="background:var(--high-bg); border-left:3px solid var(--high-fg); padding:6px 10px; border-radius:4px; margin-top:6px; font-size:12px;"><strong style="color:var(--high-fg);">⚠ ${a.event}</strong>${a.headline ? `<div style="color:var(--high-fg); margin-top:2px;">${a.headline}</div>` : ''}</div>`
-    ).join('') + '</div>';
-  }
-  el.innerHTML = `<div style="font-weight:500; font-size:14px; margin-bottom:6px;">${loc.name} <span style="color:var(--text-faint); font-weight:400;">— delivery-side outlook</span></div>${rows}${alertsHtml}`;
-}
-
-async function lookupDestination() {
-  const input = document.getElementById('dest-zip');
-  const status = document.getElementById('dest-status');
-  const zip = (input.value || '').trim();
-  if (!/^\d{5}$/.test(zip)) { status.textContent = 'Enter a 5-digit US ZIP.'; status.style.color = 'var(--high-fg)'; return; }
-  status.style.color = 'var(--text-faint)';
-  status.textContent = 'Checking…';
-  try {
-    if (WEATHER_API_KEY === 'YOUR_OPENWEATHERMAP_KEY_HERE') throw new Error('API key not set');
-    const loc = await geocodeZip(zip);
-    const result = await fetchDestination(loc);
-    renderDestination(loc, result);
-    status.textContent = '';
-    try { localStorage.setItem(DEST_ZIP_KEY, zip); } catch(e) {}
-  } catch(e) {
-    status.style.color = 'var(--high-fg)';
-    status.textContent = e.message === 'ZIP not found' ? 'ZIP not found — check the digits.' : 'Could not load — try again.';
-    console.error('Destination lookup failed:', e);
-  }
-}
-
-// =============================================================================
-let _loading = false;
-async function loadWeather() {
-  if (_loading) return; // guard against overlapping refreshes
-  _loading = true;
-  try {
-    await _loadWeather();
-  } finally {
-    _loading = false;
-  }
-}
-
-async function _loadWeather() {
-  // Set today's date display
-  const today = new Date();
-  document.getElementById('today-day').textContent = today.toLocaleDateString('en-US', { weekday: 'long' });
-  document.getElementById('today-date').textContent = today.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
-
-  document.getElementById('last-updated').textContent = 'Refreshing...';
-  weatherState = {};
-
-  // Kick off FAA delays fetch in parallel with weather (don't block on it)
-  fetchFAADelays().then(renderFAADelays);
-  fetchNHCOutlook().then(renderNHCOutlook);
-
-  if (WEATHER_API_KEY === 'YOUR_OPENWEATHERMAP_KEY_HERE') {
-    const demo = useDemoData();
-    demo.forEach(r => { weatherState[r.id] = r; });
-    demo.filter(r => r.hub).forEach(renderHub);
-    renderRegions(demo);
-    renderRecommendation(demo);
-    renderAlertBar(demo);
-    document.getElementById('last-updated').textContent = 'Demo mode — add API key';
-    return;
-  }
-  const results = await Promise.all(LOCATIONS.map(loc => fetchLocation(loc)));
-  const valid = results.filter(r => r && !r.failed);
-  const failed = results.filter(r => r && r.failed);
-
-  // Total failure: keep showing the last good load rather than a blank page,
-  // and say exactly why the refresh failed.
-  if (valid.length === 0) {
-    const why = failed.length ? failed[0].reason : 'no response';
-    const cached = loadLastGood();
-    if (cached) {
-      cached.results.forEach(r => { weatherState[r.id] = r; });
-      cached.results.filter(r => r.hub).forEach(renderHub);
-      renderRegions(cached.results); renderRecommendation(cached.results); renderAlertBar(cached.results);
-      renderFeedStatus({ stale: cached.at, why });
-    } else {
-      renderFeedStatus({ dead: true, why });
-    }
-    document.getElementById('last-updated').textContent = 'Refresh failed';
-    return;
-  }
-
-  valid.forEach(r => { weatherState[r.id] = r; });
-  valid.filter(r => r.hub).forEach(renderHub);
-  renderRegions(valid);
-  renderRecommendation(valid);
-  renderAlertBar(valid);
-  saveLastGood(valid);
-  renderFeedStatus({ failed, degraded: valid.filter(r => r.degraded) });
-  const now = new Date();
-  document.getElementById('last-updated').textContent = 'Updated ' + now.toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
-}
-
-// ---- feed health ---------------------------------------------------------
-// A decision dashboard must never look confident about data it does not have.
-// Anything less than a full, fresh load says so at the top of the page.
-const LAST_GOOD_KEY = 'hub-forecast-last-good-v1';
-function saveLastGood(results) {
-  try { localStorage.setItem(LAST_GOOD_KEY, JSON.stringify({ at: Date.now(), results })); } catch(e) {}
-}
-function loadLastGood() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(LAST_GOOD_KEY) || 'null');
-    if (!raw || !raw.results || !raw.results.length) return null;
-    if (Date.now() - raw.at > 12 * 3600 * 1000) return null;   // too old to steer a decision
-    return raw;
-  } catch(e) { return null; }
-}
-function renderFeedStatus(st) {
-  const el = document.getElementById('feed-status');
-  if (!el) return;
-  const hhmm = t => new Date(t).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
-  if (st.dead) {
-    el.className = 'alert-bar';
-    el.innerHTML = `<span>⚠</span><span><strong>No live weather data.</strong> ${st.why}. Nothing on this page is current — check conditions directly before you ship.</span>`;
-    el.style.display = 'flex'; return;
-  }
-  if (st.stale) {
-    el.className = 'alert-bar';
-    el.innerHTML = `<span>⚠</span><span><strong>Showing the last good load from ${hhmm(st.stale)}.</strong> The refresh failed: ${st.why}. Treat these as stale.</span>`;
-    el.style.display = 'flex'; return;
-  }
-  // name the places when it is a couple of them, count them when it is many
-  const names = list => list.length > 3 ? `${list.length} of ${LOCATIONS.length} locations` : list.map(x => x.name).join(', ');
-  const bits = [];
-  if (st.failed && st.failed.length) bits.push(`<strong>${names(st.failed)} failed to load</strong> — ${st.failed[0].reason}`);
-  if (st.degraded && st.degraded.length) bits.push(`<strong>NWS alerts/forecast unavailable</strong> for ${names(st.degraded)} — those cards show OpenWeatherMap only, so a severe-weather warning could be missing`);
-  if (!bits.length) { el.style.display = 'none'; return; }
-  el.className = 'alert-bar warning';
-  el.innerHTML = `<span>⚠</span><span>${bits.join('. ')}.</span>`;
-  el.style.display = 'flex';
-}
-
-// ---- light/dark theme toggle ----
-function currentTheme() {
-  const forced = document.documentElement.getAttribute('data-theme');
-  if (forced) return forced;
-  return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
-}
-function syncThemeIcon() {
-  const btn = document.getElementById('theme-toggle');
-  if (btn) btn.textContent = currentTheme() === 'dark' ? '☀️' : '🌙';
-}
-function toggleTheme() {
+// ---- light and dark -------------------------------------------------------------------------------
+function currentTheme() { return document.documentElement.getAttribute('data-theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+function syncThemeIcon() { $('theme-toggle').textContent = currentTheme() === 'dark' ? '☀️' : '🌙'; }
+$('theme-toggle').addEventListener('click', () => {
   const next = currentTheme() === 'dark' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', next);
-  try { localStorage.setItem('theme', next); } catch(e) {}
+  try { localStorage.setItem('theme', next); } catch (e) {}
   syncThemeIcon();
-}
+});
 syncThemeIcon();
 
-// Register the service worker for installability + offline fallback.
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-}
-
-loadWeather();
-
-// Restore the last delivery ZIP the user checked
-try {
-  const lastZip = localStorage.getItem(DEST_ZIP_KEY);
-  if (lastZip) document.getElementById('dest-zip').value = lastZip;
-} catch(e) {}
-
-// This is a monitoring dashboard people leave open, so keep it current:
-// refresh every 15 minutes, and again whenever the tab regains focus after
-// being hidden for a while (throttled so a quick tab-switch doesn't refetch).
-const AUTO_REFRESH_MS = 15 * 60 * 1000;
-let _lastLoad = Date.now();
-setInterval(() => { _lastLoad = Date.now(); loadWeather(); }, AUTO_REFRESH_MS);
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && Date.now() - _lastLoad > AUTO_REFRESH_MS) {
-    _lastLoad = Date.now();
-    loadWeather();
-  }
+// ---- start -------------------------------------------------------------------------------------------
+$('cities-names').textContent = OTHER_CITIES.map(p => p.city).join(', ') + '. For information only.';
+$('refresh').addEventListener('click', load);
+$('team-btn').addEventListener('click', () => showDraft('team'));
+$('email-btn').addEventListener('click', () => showDraft('email'));
+$('draft').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (b && b.id === 'draft-close') { const from = draft; showDraft(draft); $(from + '-btn').focus(); }
+  if (b && b.dataset.copy) copyText(b.dataset.copy);
 });
+$('nights').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-hub]');
+  if (!b) return;
+  if (!details.delete(b.dataset.hub)) details.add(b.dataset.hub);
+  render();
+});
+$('cities-btn').addEventListener('click', showCities);
+$('zip-form').addEventListener('submit', (e) => { e.preventDefault(); checkZip(); });
+try {
+  $('dest-zip').value = localStorage.getItem(ZIP_KEY) || '';
+  got = JSON.parse(localStorage.getItem(SAVE_KEY)) || {};
+  localStorage.removeItem('hub-forecast-last-good-v1');   // the previous version of this page
+} catch (e) { got = {}; }
+load();
+
+// People leave this open, so it keeps itself current: every 15 minutes, sooner
+// after a failed load, and as soon as someone comes back to it.
+function keepCurrent() {
+  const wait = HUBS.some(h => Object.keys(failures[h.id] || {}).length) ? RETRY_MS : REFRESH_MS;
+  if (document.visibilityState === 'visible' && Date.now() - lastLoad >= wait) load(); else render();
+}
+setInterval(keepCurrent, MIN);
+document.addEventListener('visibilitychange', keepCurrent);
+addEventListener('online', load);
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 <script src="retro.js"></script>
 </body>
