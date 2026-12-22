@@ -1,10 +1,11 @@
 #!/bin/bash
 # Project checks for this static site (acts as the repo's lint + test):
 #   1. the JS embedded in each HTML page parses cleanly (node --check)
-#   2. the committed FAA data feed is valid JSON
-#   3. the Excursion Check's decision rules still hold (tests/decisions.js)
-#   4. the Winter Pack rules still hold (tests/winter.js)
-#   5. the hourly forecast builder reads them the same way (tests/winter_forecast.py)
+#   2. the committed data files are valid JSON
+#   3. the Hub Forecasts shipping rules still hold (tests/hubs.js)
+#   4. the Excursion Check's decision rules still hold (tests/decisions.js)
+#   5. the Winter Pack rules still hold (tests/winter.js)
+#   6. the hourly forecast builder reads them the same way (tests/winter_forecast.py)
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -32,13 +33,21 @@ for j in retro.js characters.js battle.js winter-core.js; do
   if node --check "$j"; then echo "ok: $j — parses"; else echo "FAIL: $j"; fail=1; fi
 done
 
-for j in data/faa-events.json data/drugs.json data/winter-checkpoints.json data/us-states.json; do
+for j in data/faa-events.json data/nhc-outlook.json data/drugs.json data/winter-checkpoints.json data/us-states.json; do
   if python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$j"; then
     echo "ok: $j — valid JSON"
   else
     echo "FAIL: $j — invalid JSON"; fail=1
   fi
 done
+
+# The Hub Forecasts call: which night a box goes out and when it arrives, when a
+# night is a hold, and that nothing unchecked is ever reported as clear.
+if node tests/hubs.js > /dev/null; then
+  echo "ok: tests/hubs.js — hub forecast rules hold"
+else
+  node tests/hubs.js | grep -v '^ok' ; echo "FAIL: tests/hubs.js — a hub forecast rule changed"; fail=1
+fi
 
 # The decision rules behind the Excursion Check verdicts. These guard the
 # rules a pharmacist acts on, so a failure here is not a style nit.
