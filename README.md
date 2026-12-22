@@ -419,7 +419,7 @@ JS on every page, validates the JSON feeds, and runs the test files.
 `tests/hubs.js` pins the Hub Forecasts call. It cuts the `HubRules` block out of
 `index.html` and runs it as it ships: every threshold, warnings by their real
 hours, ship days around weekends and holidays, what happens when part of the
-data is missing, how old a saved copy may get, and 20,736 combinations of
+data is missing, how old a saved copy may get, and 65,536 combinations of
 weather in which the headline, the table, the advice and both messages have to
 agree.
 
@@ -593,7 +593,8 @@ during those hours, and FAA notices that run into them.
   22°F.
 - **Clear (low):** everything else. Clouds alone are clear.
 - **Not checked (unknown):** neither forecast loaded, or the warnings didn't and
-  everything else looked fine.
+  everything else looked fine. A warning or a closed airport that stops a sort is
+  still a hold when no forecast loaded.
 
 Warnings that were cancelled or replaced can stay on the Weather Service's list
 until they would have ended; those don't count, and neither do tests and drills.
@@ -603,7 +604,7 @@ The written forecast covers the whole evening and night in words:
   counts only once it is a caution (over 22 mph). Gusts over 35 mph are named;
   the Weather Service's wind advisories and warnings decide whether they count.
 - Dense or freezing fog is a caution (**Monitor** when it is patchy). Ordinary
-  fog is named and stays clear.
+  fog and blowing snow are named and stay clear.
 
 **A hold in Houston holds everything**, because every box starts there. For the
 same reason every box is a caution when Houston is, and no airport is called

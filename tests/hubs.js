@@ -50,6 +50,9 @@ const tonight = (byCity) => (c, i) => i ? {} : byCity[c] || {};       // {Memphi
 // what the table shows for each airport on one night
 const table = (p, i = 0) => p.hubs.map(h => R.shown(h.cells[i], p.hubs[0].cells[i])).map(c => `${c.risk} ${c.reason}`).join(', ');
 const GONE = { owm: null, nws: null };
+// warnings as the Weather Service lists them: (event, from, to, anything else)
+const listed = (event, from, to, more) => R.readAlerts([{ properties: { event, onset: from, ends: to, status: 'Actual', messageType: 'Update', urgency: 'Expected', ...more } }]);
+const alert = (...a) => listed(...a)[0];
 const TUE = '2027-01-12T15:00:00Z';                     // an ordinary Tuesday, 9 AM Central
 const night = R.sortWindow(new Date(2027, 0, 12), CT);  // that night in Houston and Memphis
 const risk = (x) => cellFor(night, x).risk;
@@ -114,9 +117,11 @@ const SNOW = { desc: 'heavy snow' }, RAIN = { desc: 'moderate rain' };
   is('fog', top('Areas of dense fog after 2am. Otherwise, mostly clear.'), 'medium: Dense fog');
   is('patchy fog', top('Patchy dense fog after 2am. Otherwise, mostly clear.'), 'borderline: Patchy dense fog');
   is('  by its own name', top('Patchy freezing fog before 9am. Partly sunny.'), 'borderline: Patchy freezing fog');
+  is('  the worst of them counts, wherever it stands', ['Fog, with dense fog after 3am.', 'Areas of fog and freezing fog after midnight.', 'Patchy fog with areas of dense fog after 2am.', 'Areas of blowing snow and dense fog.'].map(top).join(' | '), 'medium: Dense fog | medium: Freezing fog | medium: Dense fog | medium: Dense fog');
   is('ordinary fog is named, and still clear', top('Patchy fog between 1am and 5am. Mostly cloudy, with a low around 5.'), 'low: Patchy fog');
   is('"little or no snow accumulation" is not snow', top('A slight chance of snow before midnight. Mostly cloudy, with a low around 20. Chance of precipitation is 20%. Little or no snow accumulation expected.'), 'low: Slight chance of snow');
   is('  nor what the night is called for', top('Rain before 4am, then a chance of snow. Mostly cloudy, with a low around 28. Chance of precipitation is 100%. Little or no snow accumulation expected.'), 'medium: Rain');
+  is('  but snow with an amount is', top('Snow, with an accumulation of 3 to 5 inches. Low around 20.'), 'medium: Snow');
   is('strong gusts are named; the wind advisory makes them a caution', top('Mostly clear. West wind 15 to 20 mph, with gusts as high as 45 mph.'), 'low: Gusts to 45 mph');
   is('a calm night', top('Mostly cloudy, with a low around 34. Northwest wind 5 to 15 mph, with gusts as high as 25 mph.'), 'nothing');
   const holds = ['Severe thunderstorms.', 'Damaging winds.', 'Large hail.', 'A tornado is possible.', 'Flash flooding.', 'Blizzard conditions.', 'Freezing rain likely.', 'Rain or freezing drizzle.', 'Heavy snow.', 'Periods of heavy rain.', 'Hurricane conditions.', 'Tropical storm conditions.', 'An ice storm.', 'High wind warning.'];
@@ -127,8 +132,6 @@ const SNOW = { desc: 'heavy snow' }, RAIN = { desc: 'moderate rain' };
 
 // ---- warnings --------------------------------------------------------------------------------
 {
-  const listed = (event, from, to, more) => R.readAlerts([{ properties: { event, onset: from, ends: to, status: 'Actual', messageType: 'Update', urgency: 'Expected', ...more } }]);
-  const alert = (...a) => listed(...a)[0];
   const during = (event) => ({ alerts: [alert(event, '2027-01-12T18:00:00Z', '2027-01-13T18:00:00Z')] });
   const HOLD = ['Tornado Warning', 'Tornado Watch', 'Severe Thunderstorm Warning', 'Flash Flood Warning', 'Winter Storm Warning', 'Blizzard Warning', 'Ice Storm Warning', 'Snow Squall Warning',
     'Lake Effect Snow Warning', 'High Wind Warning', 'Extreme Wind Warning', 'Hurricane Warning', 'Tropical Storm Warning', 'Storm Surge Warning'];
@@ -175,6 +178,17 @@ const SNOW = { desc: 'heavy snow' }, RAIN = { desc: 'moderate rain' };
   const blind = page(TUE, only('Memphis', 0, { ...RAIN, alerts: null }));
   ok('a caution without its warnings is still a caution, and says so', blind.c.status === 'medium' && blind.text.includes('Storm warnings didn’t load for Memphis. Check weather.gov too.'), blind.text);
   ok('  and so do both messages', [blind.team, blind.email.body].every(t => t.includes('Storm warnings didn’t load for Memphis. This could still change.')), blind.team + blind.email.body);
+  for (const [what, now, city] of [['Houston', TUE, 'Houston'], ['one other airport', TUE, 'Louisville'], ['one other airport, on Christmas Eve', '2026-12-24T15:00:00Z', 'Louisville']]) {
+    const p = page(now, tonight({ Memphis: SNOW, [city]: { ...RAIN, alerts: null } })), gone = `Storm warnings didn’t load for ${city}. `;
+    ok(`the same beside a hold: ${what}`, p.text.includes(gone + 'Check weather.gov too.') && [p.team, p.email.body].every(t => t.includes(gone + 'This could still change.')), [p.text, p.team, p.email.body].join(' // '));
+  }
+  // the warnings are a feed of their own, so one can be known when no forecast is
+  const known = (event) => ({ ...GONE, alerts: [alert(event, '2027-01-12T18:00:00Z', '2027-01-13T18:00:00Z')] });
+  const iced = page(TUE, tonight({ Memphis: known('Ice Storm Warning') }));
+  is('a storm warning is a hold even when the forecast didn’t load', `${iced.c.title} / ${iced.c.why.join(' ')}`, 'Hold next-day air through Memphis tonight / Ice Storm Warning at Memphis overnight.');
+  is('  in the table too', table(iced), 'low Clear sky, high Ice Storm Warning, low Clear sky, low Clear sky');
+  is('  and so is a closed airport', page(TUE, tonight({ Memphis: { ...GONE, faa: { airportClosure: { startTime: '2027-01-12T06:00:00Z', endTime: '2027-01-15T14:15:00Z' } } } })).c.why.join(' '), 'Airport closed at Memphis overnight.');
+  is('an advisory can’t stand in for the forecast, but it is named', page(TUE, tonight({ Memphis: known('Winter Weather Advisory'), Houston: RAIN })).c.why.join(' '), 'The forecast didn’t load for Memphis. Winter Weather Advisory at Memphis, and rain at Houston overnight.');
   const both = page(TUE, (c, i) => i ? {} : c === 'Memphis' ? SNOW : c === 'Louisville' ? { owm: null, nws: null } : {});
   is('a hold plus an airport that didn’t load', both.c.todo.slice(1).join(' '), 'Indianapolis (FedEx) is clear to ship. Don’t ship through Louisville (UPS) until its forecast is checked.');
   // every box starts in Houston, so until it's checked nothing else can go
@@ -182,7 +196,9 @@ const SNOW = { desc: 'heavy snow' }, RAIN = { desc: 'moderate rain' };
     is(`a hold, and Houston didn’t load${what}`, page(now, tonight({ Houston: GONE, Memphis: SNOW, ...others })).c.todo.slice(1).join(' '), 'Hold everything else until Houston’s forecast is checked.');
   is('  the table doesn’t call the others clear', table(page(TUE, tonight({ Houston: GONE, Memphis: SNOW, Louisville: RAIN }))), 'unknown Didn’t load, high Heavy snow, unknown Houston’s forecast didn’t load, unknown Houston’s forecast didn’t load');
   is('  nor without its warnings', table(page(TUE, tonight({ Houston: { alerts: null } }))), 'unknown Storm warnings didn’t load' + ', unknown Houston’s storm warnings didn’t load'.repeat(3));
-  is('  nor while it’s still loading', R.shown(cellFor(night), { risk: 'loading' }).risk, 'loading');
+  const wait = R.shown(cellFor(night), { risk: 'loading' });
+  is('  nor while it’s still loading', `${wait.risk}: ${wait.reason}`, 'loading: Houston’s forecast is still loading');
+  is('Details say what an airport’s own weather is missing, beside a hold in Houston too', [GONE, { alerts: null }, {}, { ...RAIN, alerts: null }].map(x => R.shown(cellFor(night, x), cellFor(night, SNOW)).lacks + '/' + cellFor(night, x).lacks).join(' | '), 'The forecast didn’t load/The forecast didn’t load | Storm warnings didn’t load/Storm warnings didn’t load | / | Storm warnings didn’t load/Storm warnings didn’t load');
   is('a forecast with no words in it is no forecast', [{ owm: null, nws: [period(night, { text: '', short: '' })] }, { owm: [reading({ t: night.from + H, desc: '' })], nws: null }].map(x => R.judge({ ...x, alerts: [] }, night).risk).join(), 'unknown,unknown');
   const w = R.sortWindow(new Date(2027, 0, 20), CT);
   is('a night past the end of the forecast is not "clear" either', R.judge({ owm: [reading({ t: night.from })], nws: [], alerts: [] }, w).missing, 'range');
@@ -238,6 +254,9 @@ const SNOW = { desc: 'heavy snow' }, RAIN = { desc: 'moderate rain' };
   is('  the email', mem.email.body.split('\n\n')[1], 'Through Memphis (FedEx), only time-sensitive shipments are going out, and they may run behind. Louisville (UPS) and Indianapolis (FedEx) are clear to ship. We\'re monitoring and will adjust if conditions worsen.');
   is('rain in Houston is one for every box', hou.c.todo.join(' '), ALL);
   is('  in the table too', table(hou), 'medium Rain, medium Houston is a caution, medium Houston is a caution, medium Houston is a caution');
+  const mix = page(TUE, tonight({ Memphis: RAIN, Louisville: { desc: 'light rain' } }));
+  is('an airport the table says to monitor isn’t called clear', mix.c.todo.slice(1).join(' '), 'Indianapolis (FedEx) is clear to ship. Through Louisville (UPS), ship as planned and watch for changes.');
+  ok('  in both messages', [mix.team, mix.email.body].every(t => t.includes(mix.c.todo.slice(1).join(' '))), mix.team + mix.email.body);
   is('  the email', hou.email.body.split('\n\n')[1], 'Time-sensitive shipments are going out, but some packages may run behind. We\'re monitoring and will adjust if conditions worsen.');
   const ahead = page(TUE, (c, i) => c === 'Memphis' ? [RAIN, {}, SNOW][i] : {});
   ok('a caution with a hold to come: both messages say so', [ahead.team, ahead.email.body].every(t => t.includes('Heads up: Thursday night is a hold at Memphis (heavy snow).')), ahead.team + ahead.email.body);
@@ -283,7 +302,9 @@ const SNOW = { desc: 'heavy snow' }, RAIN = { desc: 'moderate rain' };
   is('  one still on, in Central time', R.faaLines(stop('2027-01-12T10:00:00Z', '2027-01-12T22:30:00Z'), at(TUE)).join(), 'ground stop, no flights in until Tue 4:30 PM (thunderstorms)');
   is('  it doesn’t touch tonight', risk({ faa: stop('2027-01-12T10:00:00Z', '2027-01-12T22:30:00Z') }), 'low');
   is('  one that runs into the night does', risk({ faa: stop('2027-01-13T02:00:00Z', '2027-01-13T06:00:00Z') }), 'medium');
-  is('  one with no end counts tonight, but not for days', [0, 1].map(i => R.judge({ owm: [reading({ t: night.from + (24 * i + 1) * H })], nws: null, alerts: [], faa: stop('2027-01-12T20:00:00Z', null) }, R.sortWindow(new Date(2027, 0, 12 + i), CT)).risk).join(), 'medium,low');
+  const nights = (faa) => [0, 1, 2].map(i => R.judge({ owm: [reading({ t: night.from + (24 * i + 1) * H })], nws: null, alerts: [], faa, now: at(TUE) }, R.sortWindow(new Date(2027, 0, 12 + i), CT)).risk).join();
+  is('  one with no end counts tonight, but not for days', nights(stop('2027-01-12T20:00:00Z', null)), 'medium,low,low');
+  is('  even if it began last night, or doesn’t say when', [nights(stop('2027-01-12T03:00:00Z', null)), nights(stop(null, null))].join(' '), 'medium,low,low medium,low,low');
   const closed = (text) => ({ airportClosure: { startTime: '2027-01-12T06:00:00Z', endTime: '2027-01-15T14:15:00Z', text } });
   is('a closed airport is a hold', risk({ faa: closed('') }), 'high');
   is('  closed 1 to 8:15 AM every day', risk({ faa: closed('DLY 0700-1415') }), 'high');
@@ -311,46 +332,50 @@ const SNOW = { desc: 'heavy snow' }, RAIN = { desc: 'moderate rain' };
 }
 
 // ---- every combination -------------------------------------------------------------------------------------------
-// Six kinds of weather at each of four airports, on an ordinary day, a Friday,
+// Eight kinds of weather at each of four airports, on an ordinary day, a Friday,
 // a weekend and Christmas Eve, with four kinds of days to follow.
 {
-  const KINDS = [{}, { desc: 'light rain' }, RAIN, SNOW, GONE, { alerts: null }];
+  const KINDS = [{}, { desc: 'light rain' }, RAIN, SNOW, GONE, { alerts: null }, { ...RAIN, alerts: null }, { ...GONE, alerts: [alert('Ice Storm Warning', '2026-12-01T00:00:00Z', null, { parameters: { VTEC: ['/O.NEW/'] } })] }];
   const LATER = [{}, RAIN, SNOW, { alerts: null }];
   const bad = {}, note = (k, p) => { (bad[k] = bad[k] || []).push(p.c.title + ' / ' + p.text); };
   let n = 0;
-  for (const now of [TUE, '2027-01-15T15:00:00Z', '2027-01-16T15:00:00Z', '2026-12-24T15:00:00Z']) for (const later of LATER) for (let k = 0; k < 6 ** 4; k++) {
-    const kind = (i) => Math.floor(k / 6 ** i) % 6;
+  for (const now of [TUE, '2027-01-15T15:00:00Z', '2027-01-16T15:00:00Z', '2026-12-24T15:00:00Z']) for (const later of LATER) for (let k = 0; k < 8 ** 4; k++) {
+    const kind = (i) => Math.floor(k / 8 ** i) % 8;
     const p = page(now, (c, i) => i ? later : KINDS[kind(HUBS.findIndex(h => h.city === c))]), c = p.c, kinds = [0, 1, 2, 3].map(kind), text = p.text + (p.team || '') + (p.email ? p.email.subject + p.email.body : '') + c.ahead.map(a => R.aheadTitle(a) + R.aheadText(a, at(now))).join('');
     n++;
-    const held = kinds.includes(3), missing = kinds.some(x => x > 3), gap = !!p.nights[0].gap;
+    const isHeld = (k) => k === 3 || k === 7, held = kinds.some(isHeld), missing = kinds.some(x => x === 4 || x === 5), rain = kinds.some(x => x === 2 || x === 6), gap = !!p.nights[0].gap;
     if (/undefined|null|NaN|\[object| {2}|\.\.| \.|\(\)/.test(text)) note('broken wording', p);
-    if (/^Clear|with monitoring/.test(c.title) && (held || missing || gap || kinds.includes(2))) note('clear when it isn’t', p);
+    if (/^Clear|with monitoring/.test(c.title) && (held || missing || gap || rain)) note('clear when it isn’t', p);
     if (held !== (c.status === 'high')) note('hold missed or invented', p);
     if (!held && missing && (c.status !== 'unknown' || p.team || p.email)) note('unchecked, but called', p);
-    if (kinds[0] === 3 && !/^Hold all/.test(c.title)) note('Houston on hold, but not everything', p);
+    if (isHeld(kinds[0]) && !/^Hold all/.test(c.title)) note('Houston on hold, but not everything', p);
     if ((c.status !== 'unknown') !== (p.team !== null && p.email !== null)) note('message missing', p);
     if (p.team) {   // the message says what the headline says
       const says = /holding/.test(p.team) ? 'high' : /no Friday delivery/i.test(p.team) ? 'gap' : /use caution/.test(p.team) ? 'medium' : /No shipping concerns/.test(p.team) ? 'fine' : '?';
       const is = c.status === 'high' ? 'high' : gap ? 'gap' : c.status === 'medium' ? 'medium' : 'fine';
       if (says !== is) note('message and headline disagree', p);
-      HUBS.forEach((h, i) => { if (kinds[i] === 3 && !p.team.includes(h.city)) note('a held airport the message leaves out', p); });
+      HUBS.forEach((h, i) => { if (isHeld(kinds[i]) && !p.team.includes(h.city)) note('a held airport the message leaves out', p); });
     }
     // each airport's advice is what its own weather and Houston's allow, in the
     // table, on the card and in both messages. [clear, caution, unchecked, hold]
-    const step = (k) => [0, 0, 1, 3, 2, 2][k], state = [1, 2, 3].map(i => Math.max(step(kinds[0]), step(kinds[i])));
+    const step = (k) => [0, 0, 1, 3, 2, 2, 1, 3][k], state = [1, 2, 3].map(i => Math.max(step(kinds[0]), step(kinds[i])));
     if (table(p).split(', ').slice(1).some((t, i) => t.split(' ')[0].replace('borderline', 'low') !== ['low', 'medium', 'unknown', 'high'][state[i]])) note('the table disagrees with the weather', p);
-    const said = (re) => c.todo.filter(t => re.test(t)).join(' '), all = kinds[0] === 3;
-    const clear = said(/ clear to ship\.$/), care = said(/time-sensitive shipments only and notify/), wait = said(/^Don’t ship through/), stop = said(/^Hold everything else/);
+    const said = (re) => c.todo.filter(t => re.test(t)).join(' '), all = isHeld(kinds[0]);
+    const clear = said(/ clear to ship\.$/), watch = said(/ship as planned and watch/), care = said(/time-sensitive shipments only and notify/), wait = said(/^Don’t ship through/), stop = said(/^Hold everything else/);
     [1, 2, 3].forEach(i => {
       const s = state[i - 1], in_ = (t) => t.includes(HUBS[i].city);
-      if (in_(clear) !== (s === 0 && !gap && (c.status === 'high' || (c.status === 'medium' && kinds.includes(2))))) note('clear airports named wrongly', p);
+      const goes = s === 0 && !gap && (c.status === 'high' || c.status === 'medium');
+      if (in_(clear) !== (goes && kinds[i] !== 1) || in_(watch) !== (goes && kinds[i] === 1)) note('clear airports named wrongly', p);
       if (c.status === 'high' && !all && step(kinds[0]) !== 2 && (in_(care) !== (s === 1 && !gap) || in_(wait) !== (s === 2))) note('caution or unchecked airports named wrongly', p);
       if (c.status === 'medium' && !gap && in_(care) !== (s === 1 && state.includes(0))) note('caution airports named wrongly', p);
     });
-    if (!!stop !== (c.status === 'high' && step(kinds[0]) === 2 && !all) || (stop && (clear || care || wait))) note('shipping before Houston is checked', p);
+    if (!!stop !== (c.status === 'high' && step(kinds[0]) === 2 && !all) || (stop && (clear || watch || care || wait))) note('shipping before Houston is checked', p);
     const told = c.status === 'high' ? c.todo.slice(1) : [];
     if (p.team && [p.team, p.email.body].some(t => !told.every(x => t.includes(x)))) note('advice missing from a message', p);
-    if (p.team && c.status === 'medium' && !gap && !(p.team.includes(c.todo.join(' ')) && p.email.body.includes(clear))) note('caution advice missing from a message', p);
+    if (p.team && c.status === 'medium' && !gap && !(p.team.includes(c.todo.join(' ')) && p.email.body.includes(c.todo.slice(1).join(' ')))) note('caution advice missing from a message', p);
+    // a caution whose warnings didn't load could still be a hold; both messages say so
+    const open = HUBS.filter((h, i) => kinds[i] === 6).map(h => h.city), named = open.length && !all && !stop ? `Storm warnings didn’t load${open.length === 4 ? '' : ` for ${R.list(open)}`}. This could still change.` : '';
+    if (p.team && [p.team, p.email.body].some(t => named ? !t.includes(named) : /This could still change/.test(t))) note('a message leaves out that warnings didn’t load', p);
     if (p.email) {
       const kind = [/^Heads up: holding /, /^Heads up: no Friday delivery/, /^Heads up: weather advisory /, /^Update: clear to ship /].findIndex(re => re.test(p.email.subject));
       if (kind !== (c.status === 'high' ? 0 : gap ? 1 : c.status === 'medium' ? 2 : 3)) note('the email subject disagrees', p);

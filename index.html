@@ -157,6 +157,7 @@
     .row .out { grid-column: 1 / -1; }
     .zip { display: flex; gap: 8px; }
     .zip input { width: 120px; height: 46px; padding: 0 14px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; }
+    .zip input::placeholder { color: var(--text-faint); opacity: 1; }
     .zip .btn { height: 46px; }
     .err { color: var(--high-fg); }
     .days { margin-top: 12px; background: var(--surface-2); border-radius: min(16px, var(--radius-lg)); padding: 14px 18px; }
@@ -455,11 +456,11 @@ const HubRules = (function (W) {
   // "snow" above that, so both of the last two count. Each part of a sentence
   // is read on its own: "rain and a slight chance of sleet" is rain, and the
   // closing "Chance of precipitation is 80%" no longer makes "snow likely"
-  // read as only a chance. "Little or no snow accumulation expected" is about
-  // how deep it gets, not whether it snows (snowAmount reads those).
+  // read as only a chance. "Little or no snow accumulation expected" and "New
+  // snow accumulation of…" are about how deep it gets (snowAmount reads those).
   function writtenReasons(text) {
     const out = [];
-    (text || '').toLowerCase().split(/\.(?:\s+|$)/).filter(s => !/accumulation/.test(s)).forEach(sentence => {
+    (text || '').toLowerCase().split(/\.(?:\s+|$)/).filter(s => !/^(little|new|total) .*accumulation/.test(s)).forEach(sentence => {
       sentence.split(/,? then | and (?=(?:a )?(?:slight )?chance|patchy|areas of|widespread|isolated|scattered)/).forEach(p => {
         const odds = /slight chance|isolated/.test(p) ? 'Slight chance of ' : /chance|scattered|\bfew\b|patchy|could|\bmay\b|possible/.test(p) ? 'Chance of ' : '';
         const say = (risk, weight, what) => out.push(reason(risk, weight, odds ? odds + what : cap(what)));
@@ -467,8 +468,9 @@ const HubRules = (function (W) {
         if (/(could|may) be severe/.test(p)) say('medium', 53, 'severe storms');
         if (/heavy rain|rain (could|may) be heavy/.test(p)) say('medium', 52, 'heavy rain');
         if (/thunderstorm/.test(p)) say('medium', odds ? 39 : 50, 'thunderstorms');
-        const [murk] = /(dense |freezing )?fog|blowing snow/.exec(p) || [], patchy = /patchy/.test(p);
-        if (murk) out.push(reason(!/dense|freezing/.test(murk) ? 'low' : patchy ? 'borderline' : 'medium', patchy ? 15 : 45, cap((patchy ? 'patchy ' : '') + murk)));
+        // the worst fog it names, not the first: "fog, with dense fog after 3am"
+        const thick = /(patchy )?(dense |freezing )+fog/.exec(p), murk = thick || /(patchy )?(fog|blowing snow)/.exec(p);
+        if (murk) out.push(reason(!thick ? 'low' : murk[1] ? 'borderline' : 'medium', murk[1] ? 15 : 45, cap(murk[0])));
         if (/gusty winds|wind gusts/.test(p)) say('medium', 34, 'gusty wind');
         const gust = /gusts as high as (\d+)/.exec(p);   // named when strong; the advisories decide whether it counts
         if (gust && +gust[1] > 35) out.push(reason('low', 4, `Gusts to ${gust[1]} mph`));
@@ -529,10 +531,10 @@ const HubRules = (function (W) {
     for (let d = Math.floor(win.from / DAY) * DAY - DAY; d < win.to; d += DAY) if (overlaps(Math.max(d + starts, from), Math.min(d + ends, to), win)) return true;
     return false;
   }
-  function faaReasons(ev, win) {
-    const out = [], during = (x) => {   // no end given: allow it a day
+  function faaReasons(ev, win, now) {
+    const out = [], during = (x) => {   // no end given: allow it a day from now
       const from = x ? Date.parse(x.startTime) || 0 : 0;
-      return !!x && overlaps(from, Date.parse(x.endTime) || (from || win.from) + 24 * HOUR, win);
+      return !!x && overlaps(from, Date.parse(x.endTime) || Math.max(from, now || win.from) + 24 * HOUR, win);
     };
     if (ev && ev.airportClosure && closedDuring(ev.airportClosure, win)) out.push(reason('high', 100, 'Airport closed'));
     if (ev && during(ev.groundStop)) out.push(reason('medium', 58, 'FAA ground stop'));
@@ -541,15 +543,24 @@ const HubRules = (function (W) {
   }
 
   // ---- one airport, one night --------------------------------------------------------
-  // src: {owm: readings, nws: periods, alerts, faa}. null = it didn't load,
+  // src: {owm: readings, nws: periods, alerts, faa, now}. null = it didn't load,
   // which is never the same as an empty list (nothing to report).
   function judge(src, win) {
     const slots = (src.owm || []).filter(r => r.desc && r.t >= win.from && r.t < win.to + HOUR);   // through 4:59; no words, no reading
     const period = mainPeriod(src.nws || [], win);
-    const cell = { risk: 'low', win, period, slots: slots.length, wind: 0, low: null, noWarnings: !src.alerts, alerts: (src.alerts || []).filter(a => overlaps(a.from, a.to === null ? Infinity : a.to, win)) };
+    const cell = { risk: 'low', win, period, slots: slots.length, wind: 0, low: null, noWarnings: !src.alerts, lacks: src.alerts ? '' : 'Storm warnings didn’t load',
+      alerts: (src.alerts || []).filter(a => overlaps(a.from, a.to === null ? Infinity : a.to, win)) };
+    const notices = faaReasons(src.faa, win, src.now);
+    cell.alerts.forEach(a => {
+      const risk = alertRisk(a.event);
+      if (risk) notices.push(reason(risk, a.event === 'Special Weather Statement' ? 20 : risk === 'high' ? 90 : 60, a.event, { alert: a }));
+    });
     if (!slots.length && !period) {
-      const label = src.owm || src.nws ? 'No forecast yet' : 'Didn’t load';
-      return { ...cell, risk: 'unknown', missing: src.owm || src.nws ? 'range' : 'forecast', label, reason: label };
+      // warnings and airport notices load on their own: without a forecast they
+      // can't clear a night, but one that stops a sort is still a hold
+      const top = worst(notices), some = src.owm || src.nws, label = some ? 'No forecast yet' : 'Didn’t load', lacks = some ? label : 'The forecast didn’t load';
+      if (top && top.risk === 'high') return { ...cell, risk: 'high', top, label: top.label, reason: top.label, lacks };
+      return { ...cell, risk: 'unknown', missing: some ? 'range' : 'forecast', top, label, reason: label, lacks };
     }
     const reasons = [...slots.flatMap(readingReasons), ...writtenReasons(period && period.text)];
     if (slots.length) {
@@ -565,12 +576,7 @@ const HubRules = (function (W) {
       reasons.push(...readingReasons({ desc: '', wind: windy, vis: null, temp: null }));
     }
     cell.sky = worst(reasons) || { label: slots.length ? plainSky(cloudiest(slots)) : SKY[period.short.toLowerCase()] || cap(period.short.toLowerCase()) };   // the weather itself
-    reasons.push(...faaReasons(src.faa, win));
-    cell.alerts.forEach(a => {
-      const risk = alertRisk(a.event);
-      if (risk) reasons.push(reason(risk, a.event === 'Special Weather Statement' ? 20 : risk === 'high' ? 90 : 60, a.event, { alert: a }));
-    });
-    const top = cell.top = worst(reasons);
+    const top = cell.top = worst([...reasons, ...notices]);
     cell.risk = top ? top.risk : 'low';
     cell.label = (top || cell.sky).label;
     cell.snow = RANK[cell.risk] > 1 && period ? snowAmount(period.text) : '';
@@ -597,7 +603,7 @@ const HubRules = (function (W) {
   function shown(cell, start) {
     const RANKS = { medium: 1, loading: 2, unknown: 2, high: 3 }, rank = (c) => RANKS[c.risk] || 0;
     if (rank(start) <= rank(cell)) return cell;
-    const why = { high: ' is on hold', medium: ' is a caution' }[start.risk] || { warnings: '’s storm warnings didn’t load', range: ' has no forecast yet' }[start.missing] || '’s forecast didn’t load';
+    const why = { high: ' is on hold', medium: ' is a caution', loading: '’s forecast is still loading' }[start.risk] || { warnings: '’s storm warnings didn’t load', range: ' has no forecast yet' }[start.missing] || '’s forecast didn’t load';
     return { ...cell, risk: start.risk, missing: start.missing === 'range' ? 'range' : undefined, reason: 'Houston' + why, fromStart: true };
   }
 
@@ -608,15 +614,15 @@ const HubRules = (function (W) {
   // "Thunderstorms at Memphis, and rain at Houston and Louisville", worst first
   function because(hs, i, total) {
     const by = new Map();
-    hs.slice().sort((a, b) => b.cells[i].top.weight - a.cells[i].top.weight).forEach(h => by.set(h.cells[i].label, [...(by.get(h.cells[i].label) || []), h.city]));
+    hs.slice().sort((a, b) => b.cells[i].top.weight - a.cells[i].top.weight).forEach(h => by.set(h.cells[i].top.label, [...(by.get(h.cells[i].top.label) || []), h.city]));
     const bits = [...by].map(([label, at], n) => `${n || !total ? lower(label) : label} at ${at.length === total ? `all ${count(total)} airports` : list(at)}`);
     return bits.join(bits.length > 2 ? '; ' : ', and ');
   }
   function missingText(hubs, i) {
     const none = hubs.filter(h => h.cells[i].missing === 'forecast' || (!i && h.cells[i].missing === 'range')), warn = hubs.filter(h => !none.includes(h) && h.cells[i].noWarnings && h.cells[i].risk !== 'high');
-    const which = (hs) => hs.length === hubs.length ? '' : ` for ${cities(hs)}`;
-    return [none.length && `The forecast didn’t load${which(none)}.`, warn.length && `Storm warnings didn’t load${which(warn)}.`].filter(Boolean);
+    return [notLoaded('The forecast', none, hubs), notLoaded('Storm warnings', warn, hubs)].filter(Boolean);
   }
+  const notLoaded = (what, hs, hubs) => hs.length ? `${what} didn’t load${hs.length === hubs.length ? '' : ` for ${cities(hs)}`}.` : '';
 
   // hubs: [{city, carrier, origin, cells: [one per night]}]
   function callFor(nights, hubs, idle) {
@@ -627,11 +633,13 @@ const HubRules = (function (W) {
     // the airports a box can still go through, by what the table says about them
     const via = (test) => hubs.filter(h => h !== origin && test(shown(h.cells[0], origin.cells[0])));
     const go = via(fine), care = via(x => x.risk === 'medium'), blind = via(x => x.risk === 'unknown');
-    const c = { status, night, when, held, unknown, caution, watch, all, go, care, title: '', why: [], todo: [], ahead: [], next: null, missing: missingText(hubs, 0) };
+    const c = { status, night, when, held, unknown, caution, watch, all, go, care, title: '', why: [], todo: [], ahead: [], next: null, unsettled: '' };
+    const missing = missingText(hubs, 0), blindStart = unknown.includes(origin);
     const overnight = (hs) => because(hs, 0, hubs.length) + ' overnight.';
     const noDelivery = night.gap && `No ${night.gap.day} delivery (${night.gap.holiday})`, arrives = `A box shipped ${when} would arrive ${dayDate(night.deliv)}.`;
     const careful = (where) => `${where ? `Through ${where}, ship` : 'Ship'} time-sensitive shipments only and notify patients proactively.`;
-    const goText = go.length ? [`${withCarrier(go)} ${go.length > 1 ? 'are' : 'is'} clear to ship.`] : [];
+    const clear = go.filter(h => !watch.includes(h)), watched = go.filter(h => watch.includes(h));
+    const goText = [clear.length && `${withCarrier(clear)} ${clear.length > 1 ? 'are' : 'is'} clear to ship.`, watched.length && `Through ${withCarrier(watched)}, ship as planned and watch for changes.`].filter(Boolean);
 
     if (status === 'high') {
       c.title = all ? `Hold all next-day air ${when}` : `Hold next-day air through ${cities(held)} ${when}`;
@@ -642,18 +650,16 @@ const HubRules = (function (W) {
       c.todo.push(nextText(c));
       const risky = (c.next && c.next.cautions) || [];
       if (risky.length) c.todo.push(`${cap(list(risky.map(n => n.name)))} ${risky.length > 1 ? 'are cautions' : 'is a caution'} too, so ship time-sensitive shipments only.`);
-      if (!all) {
-        c.why.push(...c.missing);
-        if (origin.cells[0].risk === 'unknown') c.todo.push('Hold everything else until Houston’s forecast is checked.');
-        else {
-          if (night.gap) c.todo.push(`Through the other airports, hold next-day air unless the box can wait until ${dayDate(night.deliv)}.`);
-          else c.todo.push(...(care.length ? [careful(withCarrier(care))] : []), ...goText);
-          if (blind.length) c.todo.push(`Don’t ship through ${withCarrier(blind)} until ${blind.length > 1 ? 'their forecasts are' : 'its forecast is'} checked.`);
-        }
+      if (blindStart && !all) c.todo.push('Hold everything else until Houston’s forecast is checked.');
+      else if (!all) {
+        if (night.gap) c.todo.push(`Through the other airports, hold next-day air unless the box can wait until ${dayDate(night.deliv)}.`);
+        else c.todo.push(...(care.length ? [careful(withCarrier(care))] : []), ...goText);
+        if (blind.length) c.todo.push(`Don’t ship through ${withCarrier(blind)} until ${blind.length > 1 ? 'their forecasts are' : 'its forecast is'} checked.`);
       }
     } else if (status === 'unknown') {
       c.title = `Can’t clear ${when} yet`;
-      c.why.push(...c.missing, caution.length ? overnight(caution) : unknown.length < hubs.length ? 'What did load looks fine.' : '');
+      const seen = hubs.filter(h => (h.cells[0].top || {}).risk === 'medium');   // an advisory can be known where the forecast isn't
+      c.why.push(...missing, seen.length ? overnight(seen) : unknown.length < hubs.length ? 'What did load looks fine.' : '');
       if (night.gap) c.why.push(`${noDelivery}: a box shipped ${when} would arrive ${dayDate(night.deliv)}.`);
       c.todo.push('Refresh in a minute. If it still won’t load, check weather.gov before you ship.');
     } else {
@@ -674,9 +680,11 @@ const HubRules = (function (W) {
         const chance = hubs.some(h => h.cells[0].top);   // "Slight chance of rain" is still clear
         c.why.push(`No ${chance ? 'weather delays' : 'rain, snow, fog or strong wind'} expected at any of the ${count(hubs.length)} airports overnight.`);
       }
-      // a caution whose warnings didn't load could be hiding a hold
-      if (c.missing.length) c.why.push(...c.missing, 'Check weather.gov too.');
     }
+    if (status !== 'unknown' && !all && missing.length) c.why.push(...missing, 'Check weather.gov too.');
+    // a caution whose warnings didn't load could be hiding a hold, so both messages say so
+    const unwarned = all || blindStart ? [] : caution.filter(h => h.cells[0].noWarnings);
+    if (unwarned.length) c.unsettled = notLoaded('Storm warnings', unwarned, hubs) + ' This could still change.';
     if (idle) c.why.unshift(`Nothing ships today (${idle}).`);
     if (night.saturdayOnly) c.why.unshift('Friday is for Saturday-delivery boxes only.');
     c.why = c.why.filter(Boolean);
@@ -732,19 +740,17 @@ const HubRules = (function (W) {
   const LATER = 'We will share a new ship date as soon as there is one.';
   // Beside a hold: no delivery that Friday, and what goes through the other airports.
   const besides = (c) => [c.night.gap && !c.all ? `There is also no ${c.night.gap.day} delivery (${c.night.gap.holiday}).` : '', ...c.todo.slice(1)].filter(Boolean).join(' ');
-  // A caution that could still turn into a hold, because its warnings didn't load.
-  const unsettled = (c) => c.missing.length ? [...c.missing, 'This could still change.'].join(' ') : '';
   function teamMessage(c) {
     const when = c.when, body = [];
     if (c.status === 'unknown') return null;
     if (c.status === 'high') {
       body.push(`Due to forecasted severe weather overnight (${because(c.held, 0)}), we are holding ${holding(c)} ${when === 'tonight' ? 'today' : when} to avoid hub delays.`);
-      body.push(picked(c) ? `Please schedule ${c.all ? '' : 'those '}deliveries to ship ${nextDays(c.next)} whenever possible.` : (c.next ? '' : 'There is no good night in the forecast yet. ') + LATER, besides(c));
+      body.push(picked(c) ? `Please schedule ${c.all ? '' : 'those '}deliveries to ship ${nextDays(c.next)} whenever possible.` : (c.next ? '' : 'There is no good night in the forecast yet. ') + LATER, besides(c), c.unsettled);
     } else if (c.night.gap) {
       body.push(`There is no ${c.night.gap.day} delivery (${c.night.gap.holiday}). A next-day air box shipped ${when} would arrive ${dayDate(c.night.deliv)}, so please hold next-day air unless the box can wait until then.`);
-      if (c.caution.length) body.push(`Weather delays are also possible: ${because(c.caution, 0)}.`, unsettled(c));
+      if (c.caution.length) body.push(`Weather delays are also possible: ${because(c.caution, 0)}.`, c.unsettled);
     } else if (c.status === 'medium') {
-      body.push(`Please use caution with next-day air ${when}: ${because(c.caution, 0)}. Delays are possible.`, c.todo.join(' '), unsettled(c));
+      body.push(`Please use caution with next-day air ${when}: ${because(c.caution, 0)}. Delays are possible.`, c.todo.join(' '), c.unsettled);
     } else {
       body.push(`No shipping concerns ${when}. Overnight conditions at all hubs look acceptable for next-day air. Standard operations.`);
       if (c.status === 'borderline') body.push(`We are watching ${because(c.watch, 0)}.`);
@@ -757,13 +763,13 @@ const HubRules = (function (W) {
     if (c.status === 'unknown') return null;
     if (c.status === 'high') return mail(`Heads up: holding ${c.all ? 'all next-day air' : `next-day air through ${cities(c.held)}`} ${when}`,
       `Quick update: severe weather is forecast overnight (${because(c.held, 0)}).`,
-      `We're holding ${holding(c)} ${when} to avoid hub delays. ${picked(c) ? `The plan is to ship ${nextDays(c.next)} instead.` : (c.next ? '' : 'Expect a delay of several days: there is no good night in the forecast yet. ') + LATER}`, besides(c), more);
+      `We're holding ${holding(c)} ${when} to avoid hub delays. ${picked(c) ? `The plan is to ship ${nextDays(c.next)} instead.` : (c.next ? '' : 'Expect a delay of several days: there is no good night in the forecast yet. ') + LATER}`, besides(c), c.unsettled, more);
     if (c.night.gap) return mail(`Heads up: no ${c.night.gap.day} delivery (${c.night.gap.holiday})`,
       `Quick update: there is no delivery on ${c.night.gap.day} (${c.night.gap.holiday}). A next-day air box shipped ${when} would arrive ${dayDate(c.night.deliv)}.`,
-      `We're holding next-day air ${when} unless the box can wait until then.${c.caution.length ? ` Weather delays are also possible: ${because(c.caution, 0)}.` : ''}`, unsettled(c), more);
+      `We're holding next-day air ${when} unless the box can wait until then.${c.caution.length ? ` Weather delays are also possible: ${because(c.caution, 0)}.` : ''}`, c.unsettled, more);
     if (c.status === 'medium') return mail(`Heads up: weather advisory ${when} at ${cities(c.caution)}`,
       `Quick update: weather delays are possible overnight (${because(c.caution, 0)}).`,
-      `${c.go.length ? `Through ${withCarrier(c.care)}, only time-sensitive shipments are going out, and they may run behind. ${c.todo[1]}` : 'Time-sensitive shipments are going out, but some packages may run behind.'} We're monitoring and will adjust if conditions worsen.`, unsettled(c), headsUp(c), more);
+      `${c.go.length ? `Through ${withCarrier(c.care)}, only time-sensitive shipments are going out, and they may run behind. ${c.todo.slice(1).join(' ')}` : 'Time-sensitive shipments are going out, but some packages may run behind.'} We're monitoring and will adjust if conditions worsen.`, c.unsettled, headsUp(c), more);
     return mail(`Update: clear to ship ${when}, ${(c.night.offset < 2 ? dayDate : monthDay)(c.night.ship)}`, `Quick update: overnight conditions look acceptable at all hubs. Standard operations ${when}.`, headsUp(c));
   }
 
@@ -954,11 +960,11 @@ function copyOf(id, k, now) {
 const waiting = (p, now) => pending.has(p.id) && Object.keys(SOURCES).some(k => !copyOf(p.id, k, now) && !failures[p.id][k]);
 function sources(p, now) {
   const data = (k) => { const g = copyOf(p.id, k, now); return g && g.data; };
-  return { owm: data('owm'), nws: data('nws'), alerts: data('alerts'), faa: p.code && faa ? faa.events.find(e => e.airportId === p.code) : null };
+  return { owm: data('owm'), nws: data('nws'), alerts: data('alerts'), faa: p.code && faa ? faa.events.find(e => e.airportId === p.code) : null, now };
 }
 function view(now) {
   const nights = R.shipNights(now);
-  const hubs = HUBS.map(h => ({ ...h, cells: nights.map(n => waiting(h, now) ? { risk: 'loading', alerts: [], low: null } : R.judge(sources(h, now), R.sortWindow(n.ship, h.tz))) }));
+  const hubs = HUBS.map(h => ({ ...h, cells: nights.map(n => waiting(h, now) ? { risk: 'loading', lacks: 'Still loading', alerts: [] } : R.judge(sources(h, now), R.sortWindow(n.ship, h.tz))) }));
   return { now, nights, hubs, call: hubs.some(h => h.cells[0].risk === 'loading') ? null : R.callFor(nights, hubs, R.idleToday(now)) };
 }
 
@@ -1053,10 +1059,10 @@ function renderNights({ now, nights, hubs }) {
 function detail(h, nights, now, start) {
   const src = sources(h, now), faaNow = src.faa ? R.faaLines(src.faa, now) : [];
   return `<div class="about"><a href="https://www.windy.com/?${h.lat},${h.lon},8" target="_blank" rel="noopener">Weather map&nbsp;↗<span class="sr"> of ${h.city}</span></a>${faaNow.length ? `<p>FAA${faa.at ? `, last checked ${time(faa.at)}` : ''}: ${esc(faaNow.join('; '))}.</p>` : ''}</div>${nights.map((n, i) => {
-    const c = R.shown(h.cells[i], start.cells[i]);
+    const c = R.shown(h.cells[i], start.cells[i]), said = !c.fromStart && (c.risk === 'loading' || c.missing === 'range');   // in the heading already
     return `<div><h3>${R.cap(n.name)}: ${n.gap ? `no ${n.gap.day} delivery` : c.risk === 'loading' ? 'checking…' : c.missing === 'range' ? 'no forecast yet' : LABEL[c.risk][0].toLowerCase()}</h3>
       ${c.fromStart ? `<p>Every box starts in Houston, and ${esc(c.reason)}. The weather here:</p>` : ''}
-      ${c.missing === 'forecast' || c.missing === 'warnings' ? `<p>${esc(c.reason)}.</p>` : ''}${c.sky ? `<p>${weatherLine(c, 0)}.</p>` : ''}
+      ${c.lacks && !said ? `<p>${esc(c.lacks)}.</p>` : ''}${c.sky ? `<p>${weatherLine(c, 0)}.</p>` : ''}
       ${c.alerts.map(a => `<p><b>${esc(a.event)}</b> ${esc(R.alertWhen(a, now))} (Central).${R.alertRisk(a.event) ? '' : ' Doesn’t affect the call.'}</p>`).join('')}
       ${c.period ? `<p>Weather Service: ${esc(c.period.text)}</p>` : ''}</div>`;
   }).join('')}`;
@@ -1121,7 +1127,7 @@ async function checkZip() {
       const name = date.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'short', day: 'numeric' });
       return `<li class="k-${c.risk}"><p>${day === midnight ? 'Today, ' : day === midnight + DAY ? 'Tomorrow, ' : ''}${name}${day === arrives ? ' (when the next box arrives)' : ''}</p>
         <div class="v">${c.missing === 'range' ? 'No forecast yet' : icon(c.risk) + THERE[c.risk]}</div>
-        <p>${c.missing === 'range' ? '' : `${c.missing ? esc(c.reason) + '. ' : ''}${weatherLine(c, 15)}.`}${c.alerts.map(a => ` <b>${esc(a.event)}</b> ${esc(R.alertWhen(a, now))} (Central).`).join('')}${day === arrives && c.risk === 'high' ? ` <b>Don’t ship to this ZIP ${next.name}.</b>` : ''}</p></li>`;
+        <p>${c.missing === 'range' ? '' : (c.lacks ? esc(c.lacks) + '. ' : '') + (c.sky ? weatherLine(c, 15) + '.' : '')}${c.alerts.map(a => ` <b>${esc(a.event)}</b> ${esc(R.alertWhen(a, now))} (Central).`).join('')}${day === arrives && c.risk === 'high' ? ` <b>Don’t ship to this ZIP ${next.name}.</b>` : ''}</p></li>`;
     });
     out.innerHTML = `<div class="days"><b>${esc(g.name || zip)} ${zip}</b> <span class="small">checked ${time(now)}</span><ul>${rows.join('')}</ul></div>`;
     zipDay = dayKey(now);
