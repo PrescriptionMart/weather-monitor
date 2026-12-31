@@ -1,1 +1,1 @@
-[{"airportClosure":null,"airportId":"AUS","arrivalDelay":null,"departureDelay":null,"groundDelay":null,"groundStop":{"endTime":"2026-12-31T17:15:00Z","impactingCondition":"low visibility","startTime":"2026-12-31T16:15:00Z"}}]
+[{"airportClosure":null,"airportId":"LAS","arrivalDelay":null,"departureDelay":null,"groundDelay":{"avgDelay":49.0,"endTime":"2027-01-01T03:59:00Z","impactingCondition":"wind","maxDelay":210,"startTime":"2026-12-31T21:13:00Z"},"groundStop":null}]
