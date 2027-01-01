@@ -1,1 +1,1 @@
-[{"airportClosure":null,"airportId":"LAS","arrivalDelay":null,"departureDelay":null,"groundDelay":{"avgDelay":49.0,"endTime":"2027-01-01T03:59:00Z","impactingCondition":"wind","maxDelay":210,"startTime":"2026-12-31T21:13:00Z"},"groundStop":null}]
+[{"airportClosure":null,"airportId":"SFO","arrivalDelay":null,"departureDelay":null,"groundDelay":{"avgDelay":48.0,"endTime":"2027-01-01T06:59:00Z","impactingCondition":"low ceilings","maxDelay":119,"startTime":"2027-01-01T03:00:00Z"},"groundStop":null}]
