@@ -1,1 +1,1 @@
-[{"airportClosure":{"endTime":"2027-01-01T14:00:00Z","startTime":"2027-01-01T03:23:00Z","text":"EXC 15MIN \rPPR 118.5"},"airportId":"IDA","arrivalDelay":null,"departureDelay":null,"groundDelay":null,"groundStop":null}]
+[{"airportClosure":null,"airportId":"LAS","arrivalDelay":null,"departureDelay":null,"groundDelay":{"avgDelay":274.0,"endTime":"2027-01-02T07:59:00Z","impactingCondition":"wind","maxDelay":903,"startTime":"2027-01-01T16:55:00Z"},"groundStop":null}]
